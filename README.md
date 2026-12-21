@@ -155,14 +155,5 @@ build at this pose, not a controller bug; see the notes on `REBOT_RS` in
 `lib/agentic_robotics/robot_registry.py`. SO-101 and reBot's other four
 joints track cleanly (sub-0.07 rad error during motion, sub-0.01 rad at
 rest).
-
-## Deliberately out of scope here
-
-AWS deployment, a no-LLM CLI for the bridge (so someone without any AI
-subscription still has full explicit control), CAD-modeling (Blender/FreeCAD
-MCP), environment generation/download from external libraries, and reuse
-for humanoids -- all named by the user as later-stage work. See
-`docs/ARCHITECTURE.md` for the full roadmap and why each was cut from this
-pass. Camera/LiDAR attachment and the Isaac Sim MCP server, both previously
-listed here as deferred, are now built -- see `skills/attach-to-robot/` and
+tach-to-robot/` and
 the "Interactive session" section above.
