@@ -1,0 +1,25 @@
+{
+  "robot": "so101",
+  "source": "nucleus_usd:https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/5.0/Isaac/Robots/RobotStudio/so101_new_calib/so101_new_calib.usd",
+  "prim_path": "/World/SO101",
+  "num_dof": 6,
+  "dof_names": [
+    "shoulder_pan",
+    "shoulder_lift",
+    "elbow_flex",
+    "wrist_flex",
+    "wrist_roll",
+    "gripper"
+  ],
+  "expected_joint_names": [
+    "shoulder_pan",
+    "shoulder_lift",
+    "elbow_flex",
+    "wrist_flex",
+    "wrist_roll",
+    "gripper"
+  ],
+  "dof_match_expected": true,
+  "drives_configured": true,
+  "display_name": "SO-101 (TheRobotStudio / Hugging Face LeRobot)"
+}

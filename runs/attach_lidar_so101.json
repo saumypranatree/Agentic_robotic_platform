@@ -1,0 +1,34 @@
+{
+  "robot": "so101",
+  "sensor": "lidar",
+  "mount_link": "wrist_link",
+  "variant_urdf": "/home/saumy/agentic_robotics/models/so101/urdf/so101_with_lidar.urdf",
+  "onboarding": {
+    "robot": "so101",
+    "source": "local_usd:/home/saumy/agentic_robotics/usd/robots/so101/so101_with_lidar.usd",
+    "prim_path": "/World/SO101Sensor",
+    "num_dof": 6,
+    "dof_names": [
+      "shoulder_pan",
+      "shoulder_lift",
+      "elbow_flex",
+      "wrist_flex",
+      "wrist_roll",
+      "gripper"
+    ],
+    "expected_joint_names": [
+      "shoulder_pan",
+      "shoulder_lift",
+      "elbow_flex",
+      "wrist_flex",
+      "wrist_roll",
+      "gripper"
+    ],
+    "dof_match_expected": true,
+    "drives_configured": true
+  },
+  "mount_prim_found": true,
+  "mount_prim_path": "/World/SO101Sensor/root_joint/lidar_mount_link",
+  "sensor_prim_path": "/World/SO101Sensor/root_joint/lidar_mount_link/lidar",
+  "lidar_prim_valid": true
+}

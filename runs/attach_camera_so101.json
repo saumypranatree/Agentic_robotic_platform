@@ -1,0 +1,39 @@
+{
+  "robot": "so101",
+  "sensor": "camera",
+  "mount_link": "wrist_link",
+  "variant_urdf": "/home/saumy/agentic_robotics/models/so101/urdf/so101_with_camera.urdf",
+  "onboarding": {
+    "robot": "so101",
+    "source": "urdf_import:/home/saumy/agentic_robotics/models/so101/urdf/so101_with_camera.urdf",
+    "prim_path": "/World/SO101Sensor",
+    "num_dof": 6,
+    "dof_names": [
+      "shoulder_pan",
+      "shoulder_lift",
+      "elbow_flex",
+      "wrist_flex",
+      "wrist_roll",
+      "gripper"
+    ],
+    "expected_joint_names": [
+      "shoulder_pan",
+      "shoulder_lift",
+      "elbow_flex",
+      "wrist_flex",
+      "wrist_roll",
+      "gripper"
+    ],
+    "dof_match_expected": true,
+    "drives_configured": true
+  },
+  "mount_prim_found": true,
+  "mount_prim_path": "/World/SO101Sensor/root_joint/camera_mount_link",
+  "sensor_prim_path": "/World/SO101Sensor/root_joint/camera_mount_link/camera",
+  "frame_shape": [
+    720,
+    1280,
+    4
+  ],
+  "frame_nonblank": true
+}

@@ -1,0 +1,174 @@
+{
+  "robot": "so101",
+  "display_name": "SO-101 (TheRobotStudio / Hugging Face LeRobot)",
+  "scene": {
+    "ground_plane": true,
+    "light": true,
+    "table": true,
+    "reference_usd": null,
+    "table_path": "/World/Table",
+    "table_top_z": 0.4,
+    "table_center_xy": [
+      0.55,
+      0.0
+    ]
+  },
+  "onboarding": {
+    "robot": "so101",
+    "source": "nucleus_usd:https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/5.0/Isaac/Robots/RobotStudio/so101_new_calib/so101_new_calib.usd",
+    "prim_path": "/World/SO101",
+    "num_dof": 6,
+    "dof_names": [
+      "shoulder_pan",
+      "shoulder_lift",
+      "elbow_flex",
+      "wrist_flex",
+      "wrist_roll",
+      "gripper"
+    ],
+    "expected_joint_names": [
+      "shoulder_pan",
+      "shoulder_lift",
+      "elbow_flex",
+      "wrist_flex",
+      "wrist_roll",
+      "gripper"
+    ],
+    "dof_match_expected": true,
+    "drives_configured": true
+  },
+  "controller_demo": {
+    "home_1": {
+      "target": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "reached": [
+        -4.4453516388764935e-12,
+        4.3224179790968265e-10,
+        6.127102381014993e-09,
+        -1.9312731414089512e-09,
+        -3.250858566714032e-12,
+        1.2029840457117302e-09
+      ],
+      "error": [
+        -4.4453516388764935e-12,
+        4.3224179790968265e-10,
+        6.127102381014993e-09,
+        -1.9312731414089512e-09,
+        -3.250858566714032e-12,
+        1.2029840457117302e-09
+      ],
+      "max_error": 6.127102381014993e-09,
+      "measured_effort": [
+        1.6391277313232422e-06,
+        0.5385934710502625,
+        0.45266562700271606,
+        0.11705102771520615,
+        0.00015326961874961853,
+        0.003534476039931178
+      ],
+      "effort_saturated": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "steps": 90
+    },
+    "move_to_demo_target": {
+      "target": [
+        0.479965,
+        0.4363325,
+        0.4225,
+        0.414515,
+        0.7103025,
+        0.4363325
+      ],
+      "reached": [
+        0.4682272672653198,
+        0.385904461145401,
+        0.3695012032985687,
+        0.3483818769454956,
+        0.6883750557899475,
+        0.435121089220047
+      ],
+      "error": [
+        -0.01173773273468015,
+        -0.05042803885459901,
+        -0.05299879670143126,
+        -0.06613312305450442,
+        -0.021927444210052438,
+        -0.001211410779953015
+      ],
+      "max_error": 0.06613312305450442,
+      "measured_effort": [
+        2.279503345489502,
+        3.21974515914917,
+        2.143486738204956,
+        0.8115622401237488,
+        0.021524906158447266,
+        0.0023141612764447927
+      ],
+      "effort_saturated": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "steps": 150
+    },
+    "home_2": {
+      "target": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "reached": [
+        0.005034858360886574,
+        0.00395650789141655,
+        0.0036005666479468346,
+        0.0036997327115386724,
+        0.0074171037413179874,
+        0.004687200766056776
+      ],
+      "error": [
+        0.005034858360886574,
+        0.00395650789141655,
+        0.0036005666479468346,
+        0.0036997327115386724,
+        0.0074171037413179874,
+        0.004687200766056776
+      ],
+      "max_error": 0.0074171037413179874,
+      "measured_effort": [
+        0.008384078741073608,
+        0.5274209976196289,
+        0.4433959722518921,
+        0.11418641358613968,
+        0.00017256289720535278,
+        0.00343323010019958
+      ],
+      "effort_saturated": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "steps": 90
+    }
+  }
+}

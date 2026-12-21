@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Agentic Robotics - Isaac Sim</title>
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; background: #1b1d21; color: #e6e6e6; display: flex; height: 100vh; }
+    #stage { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    #stream-status { padding: 6px 10px; font-size: 13px; background: #24272c; }
+    #remote-video { flex: 1; width: 100%; min-height: 0; background: #000; outline: none; }
+    aside { width: 300px; padding: 12px; background: #24272c; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+    h3 { margin: 12px 0 4px; font-size: 13px; text-transform: uppercase; color: #9aa0a6; }
+    button { padding: 8px; border: 0; border-radius: 4px; background: #3b6fd6; color: #fff; cursor: pointer; font-size: 14px; }
+    button:disabled { background: #4a4d52; cursor: wait; }
+    pre { margin: 0; padding: 8px; background: #111; font-size: 11px; white-space: pre-wrap; word-break: break-word; max-height: 40vh; overflow-y: auto; }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <div id="stream-status">Connecting to Isaac Sim stream...</div>
+    <video id="remote-video" playsinline autoplay muted tabindex="-1"></video>
+    <audio id="remote-audio" muted></audio>
+  </div>
+  <aside>
+    <h3>Add robot</h3>
+    <div id="robot-buttons"></div>
+    <h3>Control</h3>
+    <div id="control-buttons"></div>
+    <h3>Scene</h3>
+    <button id="add-cube">Add cube</button>
+    <button id="scene-state">Show scene state</button>
+    <h3>Session</h3>
+    <button id="restart" style="background:#b3402f">Restart simulation</button>
+    <h3>Last result</h3>
+    <pre id="result">-</pre>
+  </aside>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

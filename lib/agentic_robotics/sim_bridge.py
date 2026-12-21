@@ -1,0 +1,103 @@
+"""Local HTTP command bridge into a persistent, interactive Isaac Sim session.
+
+Kit/USD/physics state must only be touched from the main thread. The HTTP
+server runs on a background thread; its handler enqueues a command and
+blocks on an Event until the main loop's poll() (called once per frame)
+drains the queue, runs the matching dispatch function, and sets the result.
+Every front end (browser dashboard, MCP server, curl) goes through the same
+POST path -- one implementation, and one error-handling path, per action.
+
+If static_dir is given, GET requests serve files from it (the built browser
+dashboard), so the dashboard and the command API share one origin and port.
+"""
+import json
+import mimetypes
+import queue
+import threading
+import traceback
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+
+class BridgeServer:
+    def __init__(self, host: str = "127.0.0.1", port: int = 8765, static_dir: str | None = None):
+        static_root = Path(static_dir).resolve() if static_dir else None
+        self._actions: dict = {}
+        self._queue: "queue.Queue" = queue.Queue()
+        bridge = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args) -> None:
+                pass  # keep stdout clean -- Isaac swallows it on close anyway
+
+            def do_POST(self) -> None:
+                length = int(self.headers.get("Content-Length", 0))
+                body = self.rfile.read(length) if length else b"{}"
+                try:
+                    command = json.loads(body)
+                except json.JSONDecodeError as exc:
+                    self._respond(400, {"error": f"invalid JSON: {exc}"})
+                    return
+                result = bridge._enqueue_and_wait(command.get("action"), command.get("args") or {})
+                self._respond(200, result)
+
+            def do_GET(self) -> None:
+                if static_root is None:
+                    self._respond(404, {"error": "no dashboard configured"})
+                    return
+                rel = self.path.split("?", 1)[0].lstrip("/") or "index.html"
+                target = (static_root / rel).resolve()
+                if not target.is_relative_to(static_root) or not target.is_file():
+                    self._respond(404, {"error": f"not found: {self.path}"})
+                    return
+                ctype = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
+                self._send(200, target.read_bytes(), ctype)
+
+            def _respond(self, status: int, payload: dict) -> None:
+                self._send(status, json.dumps(payload).encode(), "application/json")
+
+            def _send(self, status: int, data: bytes, ctype: str) -> None:
+                self.send_response(status)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+        self._server = ThreadingHTTPServer((host, port), Handler)
+        self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
+
+    def register(self, name: str, fn) -> None:
+        self._actions[name] = fn
+
+    def start(self) -> None:
+        self._thread.start()
+
+    def shutdown(self) -> None:
+        self._server.shutdown()
+
+    def _enqueue_and_wait(self, action: str, args: dict) -> dict:
+        event = threading.Event()
+        result_box: dict = {}
+        self._queue.put((action, args, event, result_box))
+        event.wait()
+        return result_box["result"]
+
+    def poll(self) -> None:
+        """Drain and run every queued command. Call once per frame, main thread only."""
+        while True:
+            try:
+                action, args, event, result_box = self._queue.get_nowait()
+            except queue.Empty:
+                return
+            result_box["result"] = self.dispatch(action, args)
+            event.set()
+
+    def dispatch(self, action: str, args: dict | None = None) -> dict:
+        """Run one action by name. Main thread only."""
+        fn = self._actions.get(action)
+        if fn is None:
+            return {"error": f"unknown action '{action}'. Known actions: {sorted(self._actions)}"}
+        try:
+            return fn(**(args or {}))
+        except Exception as exc:  # one bad command must not kill the persistent session
+            return {"error": f"{type(exc).__name__}: {exc}", "traceback": traceback.format_exc()}

@@ -1,0 +1,25 @@
+{
+  "robot": "rebot_rs",
+  "source": "local_usd:/home/saumy/agentic_robotics/usd/robots/rebot_rs/ReBot_Arm_RS_oak4d_D.usd",
+  "prim_path": "/World/RebotRS",
+  "num_dof": 6,
+  "dof_names": [
+    "joint1",
+    "joint2",
+    "joint3",
+    "joint4",
+    "joint5",
+    "joint6"
+  ],
+  "expected_joint_names": [
+    "joint1",
+    "joint2",
+    "joint3",
+    "joint4",
+    "joint5",
+    "joint6"
+  ],
+  "dof_match_expected": true,
+  "drives_configured": true,
+  "display_name": "Seeed reBot Arm B601 (RS)"
+}

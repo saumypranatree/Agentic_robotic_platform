@@ -1,0 +1,168 @@
+# agentic_robotics
+
+An AWS-deployable, Isaac Sim-based platform where onboarding a new robot
+arm, building its scene, and controlling it are each a small, reusable
+Claude Code skill/agent instead of bespoke one-off code. Runs locally today
+against a local Isaac Sim 5.0 install; AWS deployment is a later phase
+(see `docs/ARCHITECTURE.md`).
+
+## What's here right now
+
+Three agents, each backed by a skill and a shared Python library, all
+proven against a real local Isaac Sim 5.0 install on real robots:
+
+- **robot-onboarding-agent** (`skills/robot-onboard/`) -- loads or imports
+  a robot arm into Isaac Sim as USD and configures its joint drives.
+- **environment-agent** (`skills/scene-build/`) -- builds the scene a
+  robot gets placed into (ground plane, light, table, or a reference to an
+  existing scene USD).
+- **controller-agent** (`skills/arm-control/`) -- a reusable,
+  config-driven `ArmController` that moves any registered robot arm
+  through smooth, limit-respecting joint-space trajectories.
+
+Two robots are registered today: **SO-101** (TheRobotStudio / Hugging
+Face LeRobot) and the **Seeed reBot Arm B601 (RS)**. Adding a third means
+adding one `RobotSpec` to `lib/agentic_robotics/robot_registry.py` -- no
+other code changes.
+
+## Layout
+
+```
+.claude/agents/   Named Claude Code subagents (one per capability above)
+skills/           SKILL.md + scripts for each capability (the catalog's
+                  own "agent + skills" design -- see old_things/)
+lib/              Shared Python library: robot_registry, onboarding,
+                  controller, scene, isaac_app, report
+scripts/          Thin Isaac Sim entrypoints that use the library
+models/           Source URDF + meshes per robot (inputs)
+usd/              Generated/cached USD per robot and environment (outputs)
+runs/             JSON reports + logs from every run, for proof/debugging
+docs/             ARCHITECTURE.md -- scope, roadmap, what's deferred
+old_things/       Pre-existing planning spreadsheet this design is based on
+```
+
+## Running it
+
+Everything runs through Isaac Sim's own bundled Python interpreter, from
+the Isaac Sim install directory:
+
+```bash
+cd /home/saumy/isaacsim
+
+# Onboard a robot (loads/imports it, configures joint drives)
+./python.sh /home/saumy/agentic_robotics/scripts/onboard_robot.py --robot so101 --headless
+./python.sh /home/saumy/agentic_robotics/scripts/onboard_robot.py --robot rebot_rs --headless
+
+# Build just the environment
+./python.sh /home/saumy/agentic_robotics/scripts/build_environment.py --headless
+
+# Onboard + build environment + run a controller demo, end to end
+./python.sh /home/saumy/agentic_robotics/scripts/run_controller_demo.py --robot so101 --headless
+```
+
+Each run writes a JSON report to `runs/<name>.json`. Isaac Sim's
+`SimulationApp.close()` can tear down before Python's stdout buffer
+flushes, so the JSON file -- not captured stdout -- is the reliable
+result; `lib/agentic_robotics/report.py` writes both, but trust the file.
+
+First launch on this machine builds a shader cache (took ~2.5 minutes);
+every launch since has started in under 10 seconds.
+
+## Interactive session (Docker + browser dashboard + MCP)
+
+Everything above is one-shot: launch, do a fixed sequence, write a report,
+close. For a persistent session -- start Isaac Sim once and keep adding
+robots/objects to the *same* live scene from a browser dashboard or by
+asking an agent -- run the Docker setup.
+
+### Prerequisites (host)
+
+- Linux with an NVIDIA RTX GPU and a recent NVIDIA driver
+- Docker + the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html)
+- You accept the NVIDIA Omniverse licence (the container sets `ACCEPT_EULA=Y`)
+
+### Start it
+
+```bash
+git clone <this repo> && cd agentic_robotics
+docker compose up --build
+```
+
+First start takes several minutes (image pull, then shader/kernel caches
+compile inside the fresh container). It's ready when the log prints
+`REPORT_JSON_START {"status": "ready", ...}`. Then open:
+
+**http://localhost:8765**
+
+The dashboard shows the live Isaac Sim viewport (WebRTC stream) with
+buttons to pick the SO-101 or the reBot RS arm, home/move it, drop a cube
+on the table, and see the scene's top-level prims. The arm is always
+mounted on a table (created automatically). One robot per session: once you
+pick an arm, the other is locked out until you click **Restart simulation**,
+which restarts Isaac Sim with an empty scene (takes a minute or two).
+
+Stop with `Ctrl+C` / `docker compose down`. The repo is bind-mounted into
+the container, so edits to `lib/` or `scripts/` take effect on
+`docker compose restart` -- no rebuild. Only edits to `dashboard/` need
+`docker compose up --build`.
+
+### Why Docker + browser, not a native window
+
+Isaac Sim's native GUI window segfaults inside the Kit renderer after
+15 s - 6 min on RTX 50-series (Blackwell) GPUs -- reproduced 6/6 times on
+this machine across hybrid/dedicated GPU modes and inside Docker, and a
+known unresolved NVIDIA issue across Isaac Sim 5.0-6.0.1. Headless
+rendering has never crashed, so Isaac Sim always runs headless here and
+streams its viewport to the browser instead.
+
+Docker uses `network_mode: host` because NVIDIA documents WebRTC
+(TCP 49100 signalling, UDP 47998 media) as not working through bridge-mode
+port mapping. The command bridge/dashboard listens on `127.0.0.1:8765`
+only, and the stream has no auth -- don't expose either port beyond
+localhost / a trusted network.
+
+### Driving it from an agent (MCP) or curl
+
+With the container running, register the MCP server (`.mcp.json` at the
+repo root already does this for Claude Code) and ask the agent to onboard a
+robot, move it, or add something to the scene. The MCP server
+(`scripts/mcp_server.py`) runs on the host in the project's own `venv`
+(`python3 -m venv venv && venv/bin/pip install -r requirements.txt`).
+
+Every front end -- dashboard buttons, MCP tools, curl -- posts to the same
+endpoint and runs the same dispatch function:
+
+```bash
+curl -s -X POST http://127.0.0.1:8765/command \
+  -d '{"action":"onboard_robot","args":{"robot":"so101"}}'
+```
+
+Actions: `list_robots`, `onboard_robot`, `home`, `move_to`,
+`get_joint_state`, `build_environment`, `add_primitive`, `add_asset`,
+`attach_sensor`, `get_scene_state`, `shutdown`. A failing action returns
+`{"error": ..., "traceback": ...}` instead of killing the session; fixing
+an actual code bug still needs `docker compose restart`.
+
+## Known real finding from testing
+
+The reBot RS arm's all-zero "home" pose is torque-saturated on 2 of its
+6 joints for this specific camera-equipped build: holding it pins
+joint3's measured effort at exactly its 36 N*m limit and joint4's at
+exactly its 14 N*m limit, regardless of a 10x gain increase or added
+gravity-compensation feedforward -- both are clipped at the same
+hardware-derived drive limit. That's a genuine property of this robot
+build at this pose, not a controller bug; see the notes on `REBOT_RS` in
+`lib/agentic_robotics/robot_registry.py`. SO-101 and reBot's other four
+joints track cleanly (sub-0.07 rad error during motion, sub-0.01 rad at
+rest).
+
+## Deliberately out of scope here
+
+AWS deployment, a no-LLM CLI for the bridge (so someone without any AI
+subscription still has full explicit control), CAD-modeling (Blender/FreeCAD
+MCP), environment generation/download from external libraries, and reuse
+for humanoids -- all named by the user as later-stage work. See
+`docs/ARCHITECTURE.md` for the full roadmap and why each was cut from this
+pass. Camera/LiDAR attachment and the Isaac Sim MCP server, both previously
+listed here as deferred, are now built -- see `skills/attach-to-robot/` and
+the "Interactive session" section above.

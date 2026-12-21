@@ -1,0 +1,22 @@
+# Not part of the platform: LV-panel VLM benchmarking and internal planning material
+benchmarking/
+old_things/
+
+# Local environments, build output, caches
+venv/
+node_modules/
+dashboard/dist/
+__pycache__/
+*.pyc
+
+# Logs and stream dumps (the runs/*.json proof reports ARE tracked)
+runs/*.log
+*.etli
+*.log
+
+# Machine-specific MCP registration (absolute paths) -- see README to create your own
+.mcp.json
+
+# Claude Code local state
+.claude/settings.local.json
+.claude/plans/

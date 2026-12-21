@@ -1,0 +1,159 @@
+{
+ "default_prim": "/ReBot_Arm_RS_oak4d_D",
+ "metersPerUnit": 1.0,
+ "upAxis": "Z",
+ "movable_joints": [
+  "joint1",
+  "joint2",
+  "joint3",
+  "joint4",
+  "joint5",
+  "joint6"
+ ],
+ "drives": {
+  "joint1": {
+   "stiffness_per_deg": 3.4906585216522217,
+   "damping_per_deg": 0.3490658402442932,
+   "type": "force",
+   "target": 0.0
+  },
+  "joint2": {
+   "stiffness_per_deg": 6.981317043304443,
+   "damping_per_deg": 0.6981316804885864,
+   "type": "force",
+   "target": 0.0
+  },
+  "joint3": {
+   "stiffness_per_deg": 5.235987663269043,
+   "damping_per_deg": 0.5235987901687622,
+   "type": "force",
+   "target": 0.0
+  },
+  "joint4": {
+   "stiffness_per_deg": 2.094395160675049,
+   "damping_per_deg": 0.1745329201221466,
+   "type": "force",
+   "target": 0.0
+  },
+  "joint5": {
+   "stiffness_per_deg": 0.6981316804885864,
+   "damping_per_deg": 0.06981316953897476,
+   "type": "force",
+   "target": 0.0
+  },
+  "joint6": {
+   "stiffness_per_deg": 0.3490658402442932,
+   "damping_per_deg": 0.03490658476948738,
+   "type": "force",
+   "target": 0.0
+  }
+ },
+ "max_link_position_error_m_by_link": {
+  "base_link": 0.0,
+  "link1": 0.0,
+  "link2": 0.0,
+  "link3": 0.0,
+  "link4": 0.0,
+  "link5": 0.0,
+  "link6": 0.0,
+  "gripper_end": 0.0,
+  "oak4_D_adapter_link": 0.0,
+  "oak4_D_cradle_link": 0.0,
+  "oak4_D_cap_right_link": 0.0,
+  "oak4d_pro_link": 0.0,
+  "oak4_rgb_optical_frame": 0.0,
+  "oak4_stereo_pos_x_optical_frame": 0.0,
+  "oak4_stereo_neg_x_optical_frame": 0.0,
+  "tcp": 0.0
+ },
+ "cameras": {
+  "/ReBot_Arm_RS_oak4d_D/oak4_rgb_optical_frame/Camera_rgb_imx586": {
+   "f_mm": 4.744200229644775,
+   "h_ap": 6.400000095367432,
+   "v_ap": 4.800000190734863,
+   "looks_along_optical_z": true,
+   "up_is_minus_optical_y": true
+  },
+  "/ReBot_Arm_RS_oak4d_D/oak4_stereo_neg_x_optical_frame/Camera_stereo_neg_x_ov9282": {
+   "f_mm": 2.413800001144409,
+   "h_ap": 3.8399999141693115,
+   "v_ap": 2.4000000953674316,
+   "looks_along_optical_z": true,
+   "up_is_minus_optical_y": true
+  },
+  "/ReBot_Arm_RS_oak4d_D/oak4_stereo_pos_x_optical_frame/Camera_stereo_pos_x_ov9282": {
+   "f_mm": 2.413800001144409,
+   "h_ap": 3.8399999141693115,
+   "v_ap": 2.4000000953674316,
+   "looks_along_optical_z": true,
+   "up_is_minus_optical_y": true
+  }
+ },
+ "masses_kg": {
+  "base_link": 1.1774,
+  "link1": 0.4655,
+  "link2": 1.552,
+  "link3": 1.252,
+  "link4": 0.46,
+  "link5": 0.2012,
+  "link6": 0.1,
+  "gripper_end": 0.0,
+  "oak4_D_adapter_link": 0.0358,
+  "oak4_D_cradle_link": 0.0419,
+  "oak4_D_cap_right_link": 0.0361,
+  "oak4d_pro_link": 0.674,
+  "oak4_rgb_optical_frame": 0.0001,
+  "tcp": 0.0001,
+  "oak4_stereo_neg_x_optical_frame": 0.0001,
+  "oak4_stereo_pos_x_optical_frame": 0.0001
+ },
+ "total_mass_kg": 5.9963,
+ "checks": [
+  {
+   "check": "stage units are metres",
+   "result": "PASS",
+   "info": "1.0"
+  },
+  {
+   "check": "exactly joint1..joint6 are movable (no gripper joints, no added DOF)",
+   "result": "PASS",
+   "info": "['joint1', 'joint2', 'joint3', 'joint4', 'joint5', 'joint6']"
+  },
+  {
+   "check": "every URDF link has a prim",
+   "result": "PASS",
+   "info": "[]"
+  },
+  {
+   "check": "joint limits equal the URDF",
+   "result": "PASS",
+   "info": "[]"
+  },
+  {
+   "check": "drives are 'force' type with stiffness>0",
+   "result": "PASS",
+   "info": ""
+  },
+  {
+   "check": "link poses at q=0 equal URDF forward kinematics (<0.1 mm, relative to base_link)",
+   "result": "PASS",
+   "info": "2.3249854874674014e-08"
+  },
+  {
+   "check": "3 USD cameras (RGB + 2 stereo) with the config intrinsics",
+   "result": "PASS",
+   "info": "3"
+  },
+  {
+   "check": "USD camera -Z axis == optical +Z and USD up +Y == optical -Y",
+   "result": "PASS",
+   "info": ""
+  },
+  {
+   "check": "total mass about the MuJoCo model total (5.99 kg)",
+   "result": "PASS",
+   "info": "5.996305613276149"
+  }
+ ],
+ "pass": "9/9"
+}

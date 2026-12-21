@@ -1,0 +1,28 @@
+services:
+  isaac-sim:
+    build: .
+    # The dashboard's "Restart simulation" button calls the `shutdown` action;
+    # Docker then starts a fresh Isaac Sim (also recovers from crashes).
+    restart: unless-stopped
+    environment:
+      - ACCEPT_EULA=Y
+    volumes:
+      - ./:/workspace/agentic_robotics
+    # WebRTC livestream (TCP 49100 signaling, UDP 47998 media) does not work
+    # through Docker's bridge-mode port mapping -- NVIDIA documents host
+    # networking as required. The dashboard + command bridge is on 8765.
+    network_mode: host
+    # The base image's ENTRYPOINT (/isaac-sim/runheadless.sh) always launches
+    # NVIDIA's own streaming app and treats `command:` as arguments to
+    # itself; clear it so our script is what runs.
+    entrypoint: []
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    command: >
+      /isaac-sim/python.sh /workspace/agentic_robotics/scripts/run_interactive_sim.py
+      --livestream --dashboard-dir /opt/dashboard

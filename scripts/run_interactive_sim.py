@@ -1,0 +1,174 @@
+"""Interactive agent entrypoint: start Isaac Sim once, leave it running, and
+let a robot/scene get built up over time through one dispatch table exposed
+on a local HTTP bridge. Front ends: the browser dashboard (dashboard/, served
+by the bridge itself), the "isaac-sim" MCP server (scripts/mcp_server.py),
+or plain curl -- all call the exact same dispatch functions defined below.
+
+Normally started via `docker compose up` (see README). Bare metal:
+    ./python.sh scripts/run_interactive_sim.py [--livestream] [--dashboard-dir DIR] [--port 8765]
+
+Isaac Sim always runs headless here: its native GUI window segfaults inside
+the Kit renderer on RTX 50-series (Blackwell) GPUs -- a known, unresolved
+NVIDIA issue. --livestream streams the full UI to the dashboard over WebRTC
+instead, which never touches the crashing native-window path.
+"""
+
+import argparse
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "lib"))
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--livestream", action="store_true", help="stream the Isaac Sim UI over WebRTC to the dashboard")
+ap.add_argument("--dashboard-dir", default=None, help="built dashboard (dashboard/dist) to serve at http://localhost:PORT/")
+ap.add_argument("--port", type=int, default=8765)
+ap.add_argument("--bridge-host", default="127.0.0.1")
+args = ap.parse_args()
+
+from agentic_robotics.isaac_app import launch_app  # noqa: E402
+
+app = launch_app(headless=True, livestream=args.livestream)
+
+from isaacsim.core.api import World  # noqa: E402
+
+from agentic_robotics import scene_ops  # noqa: E402
+from agentic_robotics.controller import ArmController  # noqa: E402
+from agentic_robotics.onboarding import onboard_robot  # noqa: E402
+from agentic_robotics.report import write_report  # noqa: E402
+from agentic_robotics.robot_registry import ROBOTS, get_robot  # noqa: E402
+from agentic_robotics.physics_check import check_robot_physics  # noqa: E402
+from agentic_robotics.scene import TABLE_PATH, build_environment, table_mount_position  # noqa: E402
+from isaacsim.core.utils.stage import get_current_stage  # noqa: E402
+from agentic_robotics.sim_bridge import BridgeServer  # noqa: E402
+
+world = World(stage_units_in_meters=1.0)
+world.scene.add_default_ground_plane()
+
+bridge = BridgeServer(host=args.bridge_host, port=args.port, static_dir=args.dashboard_dir)
+
+
+@dataclass
+class _OnboardedRobot:
+    articulation: object
+    controller: ArmController
+
+
+onboarded: dict[str, _OnboardedRobot] = {}
+running = True
+
+
+def _onboard_robot(robot: str, position=None) -> dict:
+    # One robot per session: once an arm is picked, the others stay locked
+    # out until the session is restarted.
+    if onboarded and robot not in onboarded:
+        return {"error": f"This session already has '{next(iter(onboarded))}'. Only one robot "
+                         "per session -- use Restart simulation to pick a different one."}
+    spec = get_robot(robot)
+    # Arms always go on a table: create it if missing, mount the base on top.
+    if not get_current_stage().GetPrimAtPath(TABLE_PATH).IsValid():
+        build_environment(world, add_table=True)
+    explicit = bool(position)
+    position = list(position) if position else table_mount_position()
+    report, articulation = onboard_robot(world, spec, position=position, rest_on=None if explicit else TABLE_PATH)
+    onboarded[robot] = _OnboardedRobot(articulation=articulation, controller=ArmController(articulation, spec, world))
+    return report
+
+
+def _list_robots() -> dict:
+    return {"known": sorted(ROBOTS), "onboarded": sorted(onboarded)}
+
+
+def _add_asset(source: str, prim_path: str, position=(0.0, 0.0, 0.0),
+                orientation=(1.0, 0.0, 0.0, 0.0), scale=(1.0, 1.0, 1.0)) -> dict:
+    return scene_ops.add_asset(world, source, prim_path, tuple(position), tuple(orientation), tuple(scale))
+
+
+def _add_primitive(shape: str, prim_path: str, position=(0.0, 0.0, 0.0),
+                    scale=(1.0, 1.0, 1.0), color=None) -> dict:
+    return scene_ops.add_primitive(world, shape, prim_path, tuple(position), tuple(scale), color)
+
+
+def _build_environment(add_table: bool = True) -> dict:
+    return build_environment(world, add_table=add_table)
+
+
+def _attach_sensor(robot: str, mount_link: str, sensor: str) -> dict:
+    return scene_ops.attach_sensor(world, robot, mount_link, sensor)
+
+
+def _require_onboarded(robot: str) -> _OnboardedRobot | None:
+    return onboarded.get(robot)
+
+
+def _move_to(robot: str, joint_positions, duration_s: float = 2.0) -> dict:
+    entry = _require_onboarded(robot)
+    if entry is None:
+        return {"error": f"'{robot}' has not been onboarded yet in this session. Call onboard_robot first."}
+    return entry.controller.move_to(joint_positions, duration_s=duration_s)
+
+
+def _home(robot: str, duration_s: float = 2.0) -> dict:
+    entry = _require_onboarded(robot)
+    if entry is None:
+        return {"error": f"'{robot}' has not been onboarded yet in this session. Call onboard_robot first."}
+    return entry.controller.home(duration_s=duration_s)
+
+
+def _get_joint_state(robot: str) -> dict:
+    entry = _require_onboarded(robot)
+    if entry is None:
+        return {"error": f"'{robot}' has not been onboarded yet in this session. Call onboard_robot first."}
+    return entry.controller.get_joint_state()
+
+
+def _get_scene_state() -> dict:
+    return scene_ops.get_scene_state()
+
+
+def _check_physics(robot: str) -> dict:
+    if _require_onboarded(robot) is None:
+        return {"error": f"'{robot}' has not been onboarded yet in this session. Call onboard_robot first."}
+    spec = get_robot(robot)
+    return check_robot_physics(get_current_stage(), spec.mount_prim, support_prim_path=TABLE_PATH)
+
+
+def _shutdown() -> dict:
+    global running
+    running = False
+    return {"shutdown": True}
+
+
+for name, fn in {
+    "onboard_robot": _onboard_robot,
+    "list_robots": _list_robots,
+    "add_asset": _add_asset,
+    "add_primitive": _add_primitive,
+    "build_environment": _build_environment,
+    "attach_sensor": _attach_sensor,
+    "move_to": _move_to,
+    "home": _home,
+    "get_joint_state": _get_joint_state,
+    "get_scene_state": _get_scene_state,
+    "check_physics": _check_physics,
+    "shutdown": _shutdown,
+}.items():
+    bridge.register(name, fn)
+
+bridge.start()
+
+write_report("interactive_session", {
+    "status": "ready",
+    "port": args.port,
+    "livestream": args.livestream,
+    "dashboard": bool(args.dashboard_dir),
+})
+
+while app.is_running() and running:
+    bridge.poll()
+    world.step(render=True)
+
+bridge.shutdown()
+app.close()

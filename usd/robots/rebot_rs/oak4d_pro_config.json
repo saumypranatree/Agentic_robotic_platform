@@ -1,0 +1,45 @@
+{
+ "camera": "Luxonis OAK 4 D Pro",
+ "rgb": {
+  "variant": "Auto Focus (PY237)",
+  "sensor": "IMX586",
+  "focal_length_mm": 4.7442,
+  "aperture_mm": [
+   6.4,
+   4.8
+  ],
+  "max_resolution": [
+   8000,
+   6000
+  ],
+  "pixel_um": 0.8,
+  "fov_deg_hv_computed": [
+   68.0,
+   53.7
+  ],
+  "source": "oak4_d.usd (matches spec 67.3 x 53 deg)"
+ },
+ "stereo": {
+  "variant": "Standard FOV (PY238)",
+  "sensor": "OV9282",
+  "focal_length_mm_usd": 2.4138,
+  "focal_length_mm_spec": 2.35,
+  "aperture_mm": [
+   3.84,
+   2.4
+  ],
+  "resolution": [
+   1280,
+   800
+  ],
+  "pixel_um": 3.0,
+  "baseline_mm": 75,
+  "fov_deg_hv_computed": [
+   77.0,
+   52.9
+  ],
+  "note": "USD and Luxonis spec differ by 2.7 %; USD value used in simulation"
+ },
+ "tcp": "link 'tcp' = oak4_rgb_optical_frame (z forward, x right, y down; ASSUMES STEP +Y is up - unverified)",
+ "legacy_tcp": "gripper_end (old fingertip pose, kept)"
+}

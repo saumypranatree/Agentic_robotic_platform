@@ -1,0 +1,6 @@
+{
+  "status": "ready",
+  "port": 8765,
+  "livestream": true,
+  "dashboard": true
+}

@@ -1,0 +1,15 @@
+{
+  "name": "agentic-robotics-dashboard",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@nvidia/omniverse-webrtc-streaming-library": "4.4.2"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "vite": "^5.4.0"
+  }
+}

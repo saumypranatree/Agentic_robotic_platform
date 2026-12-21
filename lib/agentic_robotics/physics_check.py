@@ -1,0 +1,225 @@
+"""Robot-agnostic audit of a robot's physics setup on the live USD stage.
+
+Works from the prim subtree alone (no RobotSpec, no robot names), so it
+applies unchanged to any robot already referenced into the stage. Checks:
+  - gravity: scene gravity vector, and any link with gravity disabled
+  - rigid bodies: every link is an enabled, non-kinematic rigid body with mass
+  - colliders: every link has at least one enabled collider (and what shape
+    approximation meshes use)
+  - joints: articulation root present, root is anchored (or free), driven
+    joints actually have a drive with stiffness
+  - placement: lowest point of the robot vs the surface it should rest on
+
+pxr/omni imports are lazy, like the rest of this package, so importing this
+module is safe before the Kit app exists.
+"""
+
+FLOAT_TOLERANCE_M = 0.01
+
+
+def check_robot_physics(stage, robot_prim_path: str, support_prim_path: str | None = None) -> dict:
+    from pxr import Usd, UsdGeom, UsdPhysics
+
+    root = stage.GetPrimAtPath(robot_prim_path)
+    if not root.IsValid():
+        return {"ok": False, "error": f"no prim at {robot_prim_path}"}
+
+    issues: list[str] = []
+    report: dict = {"robot_prim": robot_prim_path, "issues": issues}
+
+    report["scene"] = _scene_info(stage, UsdPhysics, issues)
+
+    bodies = [p for p in Usd.PrimRange(root) if p.HasAPI(UsdPhysics.RigidBodyAPI)]
+    body_paths = {str(p.GetPath()) for p in bodies}
+    links = []
+    for body in bodies:
+        links.append(_link_info(body, body_paths, UsdPhysics, Usd, issues))
+    report["links"] = links
+    if not bodies:
+        issues.append("no rigid bodies found under the robot (nothing will simulate)")
+
+    report["joints"] = _joint_info(root, UsdPhysics, Usd, issues)
+    report["placement"] = _placement_info(stage, root, support_prim_path, UsdGeom, Usd, issues)
+
+    report["ok"] = not issues
+    return report
+
+
+def _scene_info(stage, UsdPhysics, issues):
+    from pxr import Usd
+
+    scenes = [p for p in stage.Traverse() if p.IsA(UsdPhysics.Scene)]
+    if not scenes:
+        issues.append("no PhysicsScene on the stage (no gravity, nothing simulates)")
+        return {"physics_scene": None}
+    scene = UsdPhysics.Scene(scenes[0])
+    direction = scene.GetGravityDirectionAttr().Get()
+    magnitude = scene.GetGravityMagnitudeAttr().Get()
+    # USD uses (0,0,0) / -inf as "use the default": -Z up-axis, 9.81 m/s^2
+    effective_mag = 9.81 if magnitude is None or magnitude < 0 else magnitude
+    if effective_mag == 0:
+        issues.append("scene gravity magnitude is 0")
+    return {
+        "physics_scene": str(scenes[0].GetPath()),
+        "gravity_direction": list(direction) if direction is not None else None,
+        "gravity_magnitude": effective_mag,
+    }
+
+
+def _link_info(body, body_paths, UsdPhysics, Usd, issues):
+    path = str(body.GetPath())
+    rb = UsdPhysics.RigidBodyAPI(body)
+    enabled = rb.GetRigidBodyEnabledAttr().Get()
+    kinematic = rb.GetKinematicEnabledAttr().Get()
+    disable_gravity_attr = body.GetAttribute("physxRigidBody:disableGravity")
+    gravity_disabled = bool(disable_gravity_attr.Get()) if disable_gravity_attr and disable_gravity_attr.IsValid() else False
+    mass = None
+    if body.HasAPI(UsdPhysics.MassAPI):
+        mass = UsdPhysics.MassAPI(body).GetMassAttr().Get()
+
+    colliders, geometry_count = _colliders_of(body, body_paths, UsdPhysics, Usd)
+    info = {
+        "geometry_count": geometry_count,
+        "path": path,
+        "rigid_body_enabled": enabled is not False,
+        "kinematic": bool(kinematic),
+        "gravity_disabled": gravity_disabled,
+        "mass": mass,  # None/0 = auto-computed from collider volume x density
+        "collider_count": len(colliders),
+        "colliders": colliders[:6],
+    }
+    if enabled is False:
+        issues.append(f"{path}: rigid body disabled")
+    if kinematic:
+        issues.append(f"{path}: kinematic body (ignores gravity and forces)")
+    if gravity_disabled:
+        issues.append(f"{path}: gravity disabled (physxRigidBody:disableGravity)")
+    if not colliders and geometry_count:
+        issues.append(f"{path}: has geometry but no collider")
+    elif geometry_count and not any(c["enabled"] for c in colliders):
+        issues.append(f"{path}: every collider is disabled")
+    return info
+
+
+def _colliders_of(body, body_paths, UsdPhysics, Usd):
+    from pxr import UsdGeom
+
+    found = []
+    geometry = 0
+    body_path = str(body.GetPath())
+    # Don't descend into a child link's own subtree: its colliders belong to it.
+    pred = Usd.TraverseInstanceProxies()
+    it = iter(Usd.PrimRange(body, pred))
+    for prim in it:
+        p = str(prim.GetPath())
+        if p != body_path and p in body_paths:
+            it.PruneChildren()
+            continue
+        if prim.IsA(UsdGeom.Gprim):
+            geometry += 1
+        if prim.HasAPI(UsdPhysics.CollisionAPI):
+            attr = UsdPhysics.CollisionAPI(prim).GetCollisionEnabledAttr().Get()
+            approx = None
+            if prim.HasAPI(UsdPhysics.MeshCollisionAPI):
+                approx = UsdPhysics.MeshCollisionAPI(prim).GetApproximationAttr().Get()
+            found.append({"path": p, "type": prim.GetTypeName(), "enabled": attr is not False, "approximation": approx})
+    # Frame-only links (tcp, camera optical frames) have no geometry and
+    # need no collider.
+    return found, geometry
+
+
+def _joint_info(root, UsdPhysics, Usd, issues):
+    arti_roots = [str(p.GetPath()) for p in Usd.PrimRange(root, Usd.TraverseInstanceProxies()) if p.HasAPI(UsdPhysics.ArticulationRootAPI)]
+    if not arti_roots:
+        issues.append("no ArticulationRootAPI under the robot (cannot be driven as an articulation)")
+    elif len(arti_roots) > 1:
+        issues.append(f"{len(arti_roots)} articulation roots under the robot (expected 1): {arti_roots}")
+
+    anchored = []
+    driven, undriven = [], []
+    for prim in Usd.PrimRange(root, Usd.TraverseInstanceProxies()):
+        if not prim.IsA(UsdPhysics.Joint):
+            continue
+        joint = UsdPhysics.Joint(prim)
+        has_b0, has_b1 = bool(joint.GetBody0Rel().GetTargets()), bool(joint.GetBody1Rel().GetTargets())
+        if not (has_b0 and has_b1):
+            anchored.append(str(prim.GetPath()))
+        if prim.IsA(UsdPhysics.RevoluteJoint) or prim.IsA(UsdPhysics.PrismaticJoint):
+            axis = "angular" if prim.IsA(UsdPhysics.RevoluteJoint) else "linear"
+            drive = UsdPhysics.DriveAPI.Get(prim, axis)
+            stiffness = drive.GetStiffnessAttr().Get() if drive else None
+            (driven if drive and stiffness else undriven).append(str(prim.GetPath()))
+    if not anchored:
+        issues.append("robot is not anchored to the world (no joint with an empty body): it will fall and tumble")
+    if undriven:
+        issues.append(f"{len(undriven)} actuated joint(s) have no drive stiffness (they will go limp under gravity): {undriven[:4]}")
+    return {
+        "articulation_roots": arti_roots,
+        "world_anchor_joints": anchored,
+        "driven_joint_count": len(driven),
+        "undriven_joint_count": len(undriven),
+    }
+
+
+def _base_prim(stage, root, UsdPhysics, Usd):
+    """The link pinned to the world (body1 of a joint with an empty body0):
+    the part of a fixed-base robot that actually rests on a surface. Falls
+    back to the whole robot for free-floating ones."""
+    for prim in Usd.PrimRange(root, Usd.TraverseInstanceProxies()):
+        if prim.IsA(UsdPhysics.Joint):
+            joint = UsdPhysics.Joint(prim)
+            if not joint.GetBody0Rel().GetTargets():
+                targets = joint.GetBody1Rel().GetTargets()
+                if targets and stage.GetPrimAtPath(targets[0]).IsValid():
+                    return stage.GetPrimAtPath(targets[0])
+    return root
+
+
+def _min_z(prim, UsdGeom, Usd):
+    purposes = [UsdGeom.Tokens.default_, UsdGeom.Tokens.render]
+    cache = UsdGeom.BBoxCache(Usd.TimeCode.Default(), purposes, useExtentsHint=False)
+    return cache.ComputeWorldBound(prim).ComputeAlignedRange().GetMin()[2]
+
+
+def _top_z(prim, UsdGeom, Usd):
+    purposes = [UsdGeom.Tokens.default_, UsdGeom.Tokens.render]
+    cache = UsdGeom.BBoxCache(Usd.TimeCode.Default(), purposes, useExtentsHint=False)
+    return cache.ComputeWorldBound(prim).ComputeAlignedRange().GetMax()[2]
+
+
+def resting_z(stage, robot_prim_path: str, support_prim_path: str) -> float:
+    """World z for the robot's origin that puts the lowest point of its base
+    link exactly on the top of the support prim, given where it is now.
+    A robot's origin is rarely its lowest point (e.g. SO-101's base mesh sits
+    3 cm above its origin), so mounting at the surface height leaves it hovering."""
+    from pxr import Usd, UsdGeom, UsdPhysics
+
+    root = stage.GetPrimAtPath(robot_prim_path)
+    base = _base_prim(stage, root, UsdPhysics, Usd)
+    origin_z = UsdGeom.XformCache().GetLocalToWorldTransform(root).ExtractTranslation()[2]
+    support_top = _top_z(stage.GetPrimAtPath(support_prim_path), UsdGeom, Usd)
+    return origin_z + (support_top - _min_z(base, UsdGeom, Usd))
+
+
+def _placement_info(stage, root, support_prim_path, UsdGeom, Usd, issues):
+    from pxr import UsdPhysics
+
+    base = _base_prim(stage, root, UsdPhysics, Usd)
+    info = {
+        "base_link": str(base.GetPath()),
+        "base_link_min_z": round(_min_z(base, UsdGeom, Usd), 4),
+        "robot_min_z": round(_min_z(root, UsdGeom, Usd), 4),
+    }
+    if support_prim_path:
+        support = stage.GetPrimAtPath(support_prim_path)
+        if not support.IsValid():
+            issues.append(f"support prim {support_prim_path} not found")
+            return info
+        support_top = _top_z(support, UsdGeom, Usd)
+        gap_m = (info["base_link_min_z"] - support_top) * UsdGeom.GetStageMetersPerUnit(stage)
+        info.update({"support_top_z": round(support_top, 4), "gap_to_support_m": round(gap_m, 4)})
+        if gap_m > FLOAT_TOLERANCE_M:
+            issues.append(f"robot floats {gap_m:.3f} m above {support_prim_path}")
+        elif gap_m < -FLOAT_TOLERANCE_M:
+            issues.append(f"robot sinks {-gap_m:.3f} m into {support_prim_path}")
+    return info
