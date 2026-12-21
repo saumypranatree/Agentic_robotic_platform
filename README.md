@@ -1,10 +1,9 @@
 # agentic_robotics
 
-An AWS-deployable, Isaac Sim-based platform where onboarding a new robot
+Isaac Sim-based platform where onboarding a new robot
 arm, building its scene, and controlling it are each a small, reusable
 Claude Code skill/agent instead of bespoke one-off code. Runs locally today
-against a local Isaac Sim 5.0 install; AWS deployment is a later phase
-(see `docs/ARCHITECTURE.md`).
+against a local Isaac Sim 5.0 install;
 
 ## What's here right now
 
