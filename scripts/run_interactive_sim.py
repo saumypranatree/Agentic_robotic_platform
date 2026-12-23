@@ -14,6 +14,7 @@ instead, which never touches the crashing native-window path.
 """
 
 import argparse
+import os
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -40,9 +41,11 @@ from agentic_robotics.onboarding import onboard_robot  # noqa: E402
 from agentic_robotics.report import write_report  # noqa: E402
 from agentic_robotics.robot_registry import ROBOTS, get_robot  # noqa: E402
 from agentic_robotics.physics_check import check_robot_physics  # noqa: E402
+from agentic_robotics.stability_check import check_robot_stability  # noqa: E402
 from agentic_robotics.scene import TABLE_PATH, build_environment, table_mount_position  # noqa: E402
 from isaacsim.core.utils.stage import get_current_stage  # noqa: E402
 from agentic_robotics.sim_bridge import BridgeServer  # noqa: E402
+from agentic_robotics.steplog import step  # noqa: E402
 
 world = World(stage_units_in_meters=1.0)
 world.scene.add_default_ground_plane()
@@ -58,6 +61,7 @@ class _OnboardedRobot:
 
 onboarded: dict[str, _OnboardedRobot] = {}
 running = True
+exit_code = 1  # if the loop ends because Isaac itself closed, treat it as a crash -> restart
 
 
 def _onboard_robot(robot: str, position=None) -> dict:
@@ -67,8 +71,10 @@ def _onboard_robot(robot: str, position=None) -> dict:
         return {"error": f"This session already has '{next(iter(onboarded))}'. Only one robot "
                          "per session -- use Restart simulation to pick a different one."}
     spec = get_robot(robot)
+    step(f"Resolved robot '{robot}' from the registry ({len(spec.joint_names)} joints)")
     # Arms always go on a table: create it if missing, mount the base on top.
     if not get_current_stage().GetPrimAtPath(TABLE_PATH).IsValid():
+        step("No table in the scene -- creating one for the arm to stand on")
         build_environment(world, add_table=True)
     explicit = bool(position)
     position = list(position) if position else table_mount_position()
@@ -132,13 +138,38 @@ def _check_physics(robot: str) -> dict:
     if _require_onboarded(robot) is None:
         return {"error": f"'{robot}' has not been onboarded yet in this session. Call onboard_robot first."}
     spec = get_robot(robot)
-    return check_robot_physics(get_current_stage(), spec.mount_prim, support_prim_path=TABLE_PATH)
+    step("Auditing gravity, rigid bodies, colliders, joints and placement")
+    result = check_robot_physics(get_current_stage(), spec.mount_prim, support_prim_path=TABLE_PATH)
+    step(f"Checked {len(result['links'])} links, {len(result['joints'])} joints: "
+         + ("no issues" if result["ok"] else f"{len(result['issues'])} issue(s)"))
+    return result
+
+
+def _check_stability(robot: str) -> dict:
+    entry = _require_onboarded(robot)
+    if entry is None:
+        return {"error": f"'{robot}' has not been onboarded yet in this session. Call onboard_robot first."}
+    spec = get_robot(robot)
+    step("Stability audit: joint state, hold drift/jitter, demo-move tracking, repeatability (the arm will move)")
+    result = check_robot_stability(world, get_current_stage(), entry.controller, spec, support_prim_path=TABLE_PATH, render=True)
+    step("Stability: " + ("no issues" if result["ok"] else f"{len(result['issues'])} issue(s), likely cause(s): {', '.join(result['causes'])}"))
+    return result
 
 
 def _shutdown() -> dict:
-    global running
+    """Restart: exit non-zero so docker-compose's on-failure policy relaunches us."""
+    global running, exit_code
     running = False
+    exit_code = 1
     return {"shutdown": True}
+
+
+def _exit() -> dict:
+    """Exit for good: exit code 0 is not restarted by `restart: on-failure`."""
+    global running, exit_code
+    running = False
+    exit_code = 0
+    return {"exit": True}
 
 
 for name, fn in {
@@ -153,7 +184,9 @@ for name, fn in {
     "get_joint_state": _get_joint_state,
     "get_scene_state": _get_scene_state,
     "check_physics": _check_physics,
+    "check_stability": _check_stability,
     "shutdown": _shutdown,
+    "exit": _exit,
 }.items():
     bridge.register(name, fn)
 
@@ -171,4 +204,9 @@ while app.is_running() and running:
     world.step(render=True)
 
 bridge.shutdown()
-app.close()
+# Not app.close(): it terminates the process with exit code 0 itself, which
+# would make Restart and Exit indistinguishable to docker's on-failure policy.
+# The process dying releases the GPU and ports.
+sys.stdout.flush()
+sys.stderr.flush()
+os._exit(exit_code)

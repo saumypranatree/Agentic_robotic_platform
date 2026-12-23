@@ -17,6 +17,9 @@ import threading
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+from agentic_robotics.steplog import since, step
 
 
 class BridgeServer:
@@ -42,6 +45,11 @@ class BridgeServer:
                 self._respond(200, result)
 
             def do_GET(self) -> None:
+                url = urlparse(self.path)
+                if url.path == "/steps":
+                    last = int(parse_qs(url.query).get("since", ["0"])[0])
+                    self._respond(200, {"steps": since(last)})
+                    return
                 if static_root is None:
                     self._respond(404, {"error": "no dashboard configured"})
                     return
@@ -97,7 +105,18 @@ class BridgeServer:
         fn = self._actions.get(action)
         if fn is None:
             return {"error": f"unknown action '{action}'. Known actions: {sorted(self._actions)}"}
+        logged = action != "list_robots"  # polled by the dashboard; not an agent step
+        if logged:
+            step(f"{action} {json.dumps(args)}" if args else action, "start")
         try:
-            return fn(**(args or {}))
+            result = fn(**(args or {}))
         except Exception as exc:  # one bad command must not kill the persistent session
+            if logged:
+                step(f"{action} failed: {type(exc).__name__}: {exc}", "error")
             return {"error": f"{type(exc).__name__}: {exc}", "traceback": traceback.format_exc()}
+        if logged:
+            if isinstance(result, dict) and isinstance(result.get("error"), str):
+                step(f"{action} failed: {result['error']}", "error")
+            else:
+                step(f"{action} done", "ok")
+        return result

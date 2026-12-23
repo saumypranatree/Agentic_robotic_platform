@@ -1,0 +1,371 @@
+{
+  "robot": "so101",
+  "table": true,
+  "onboarding": {
+    "robot": "so101",
+    "source": "nucleus_usd:https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/5.0/Isaac/Robots/RobotStudio/so101_new_calib/so101_new_calib.usd",
+    "prim_path": "/World/SO101",
+    "position": [
+      0.33000000000000007,
+      0.0,
+      0.36991855624041603
+    ],
+    "num_dof": 6,
+    "dof_names": [
+      "shoulder_pan",
+      "shoulder_lift",
+      "elbow_flex",
+      "wrist_flex",
+      "wrist_roll",
+      "gripper"
+    ],
+    "expected_joint_names": [
+      "shoulder_pan",
+      "shoulder_lift",
+      "elbow_flex",
+      "wrist_flex",
+      "wrist_roll",
+      "gripper"
+    ],
+    "dof_match_expected": true,
+    "drives_configured": true
+  },
+  "stability": {
+    "robot": "so101",
+    "issues": [
+      {
+        "cause": "controller",
+        "check": "tracking",
+        "detail": "gripper ends 0.417 rad off the demo target (limit 0.1)"
+      }
+    ],
+    "physics": {
+      "robot_prim": "/World/SO101",
+      "issues": [],
+      "scene": {
+        "physics_scene": "/physicsScene",
+        "gravity_direction": [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        "gravity_magnitude": 9.8100004196167
+      },
+      "links": [
+        {
+          "geometry_count": 8,
+          "path": "/World/SO101/base",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 0.1469999998807907,
+          "collider_count": 4,
+          "colliders": [
+            {
+              "path": "/World/SO101/base/collisions/base_motor_holder_so101_v1/mesh",
+              "type": "Mesh",
+              "enabled": true,
+              "approximation": "convexDecomposition"
+            },
+            {
+              "path": "/World/SO101/base/collisions/base_so101_v2/mesh",
+              "type": "Mesh",
+              "enabled": true,
+              "approximation": "convexDecomposition"
+            },
+            {
+              "path": "/World/SO101/base/collisions/sts3215_03a_v1/mesh",
+              "type": "Mesh",
+              "enabled": true,
+              "approximation": "convexDecomposition"
+            },
+            {
+              "path": "/World/SO101/base/collisions/waveshare_mounting_plate_so101_v2/mesh",
+              "type": "Mesh",
+              "enabled": true,
+              "approximation": "convexDecomposition"
+            }
+          ]
+        },
+        {
+          "geometry_count": 6,
+          "path": "/World/SO101/shoulder",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 0.10000599920749664,
+          "collider_count": 3,
+          "colliders": [
+            {
+              "path": "/World/SO101/shoulder/collisions/sts3215_03a_v1/mesh",
+              "type": "Mesh",
+              "enabled": true,
+              "approximation": "convexDecomposition"
+            },
+            {
+              "path": "/World/SO101/shoulder/collisions/motor_holder_so101_base_v1/mesh",
+              "type": "Mesh",
+              "enabled": true,
+              "approximation": "convexDecomposition"
+            },
+            {
+              "path": "/World/SO101/shoulder/collisions/rotation_pitch_so101_v1/mesh",
+              "type": "Mesh",
+              "enabled": true,
+              "approximation": "convexDecomposition"
+            }
+          ]
+        },
+        {
+          "geometry_count": 4,
+          "path": "/World/SO101/upper_arm",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 0.10300000011920929,
+          "collider_count": 2,
+          "colliders": [
+            {
+              "path": "/World/SO101/upper_arm/collisions/sts3215_03a_v1/mesh",
+              "type": "Mesh",
+              "enabled": true,
+              "approximation": "convexDecomposition"
+            },
+            {
+              "path": "/World/SO101/upper_arm/collisions/upper_arm_so101_v1/mesh",
+              "type": "Mesh",
+              "enabled": true,
+              "approximation": "convexDecomposition"
+            }
+          ]
+        },
+        {
+          "geometry_count": 6,
+          "path": "/World/SO101/lower_arm",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 0.10400000214576721,
+          "collider_count": 3,
+          "colliders": [
+            {
+              "path": "/World/SO101/lower_arm/collisions/under_arm_so101_v1/mesh",
+              "type": "Mesh",
+              "enabled": true,
+              "approximation": "convexDecomposition"
+            },
+            {
+              "path": "/World/SO101/lower_arm/collisions/motor_holder_so101_wrist_v1/mesh",
+              "type": "Mesh",
+              "enabled": true,
+              "approximation": "convexDecomposition"
+            },
+            {
+              "path": "/World/SO101/lower_arm/collisions/sts3215_03a_v1/mesh",
+              "type": "Mesh",
+              "enabled": true,
+              "approximation": "convexDecomposition"
+            }
+          ]
+        },
+        {
+          "geometry_count": 4,
+          "path": "/World/SO101/wrist",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 0.07900000363588333,
+          "collider_count": 2,
+          "colliders": [
+            {
+              "path": "/World/SO101/wrist/collisions/sts3215_03a_no_horn_v1/mesh",
+              "type": "Mesh",
+              "enabled": true,
+              "approximation": "convexDecomposition"
+            },
+            {
+              "path": "/World/SO101/wrist/collisions/wrist_roll_pitch_so101_v2/mesh",
+              "type": "Mesh",
+              "enabled": true,
+              "approximation": "convexDecomposition"
+            }
+          ]
+        },
+        {
+          "geometry_count": 4,
+          "path": "/World/SO101/gripper",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 0.08699999749660492,
+          "collider_count": 2,
+          "colliders": [
+            {
+              "path": "/World/SO101/gripper/collisions/sts3215_03a_v1/mesh",
+              "type": "Mesh",
+              "enabled": true,
+              "approximation": "convexDecomposition"
+            },
+            {
+              "path": "/World/SO101/gripper/collisions/wrist_roll_follower_so101_v1/mesh",
+              "type": "Mesh",
+              "enabled": true,
+              "approximation": "convexDecomposition"
+            }
+          ]
+        },
+        {
+          "geometry_count": 2,
+          "path": "/World/SO101/moving_jaw_so101_v1",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 0.012000000104308128,
+          "collider_count": 1,
+          "colliders": [
+            {
+              "path": "/World/SO101/moving_jaw_so101_v1/collisions/moving_jaw_so101_v1/mesh",
+              "type": "Mesh",
+              "enabled": true,
+              "approximation": "convexDecomposition"
+            }
+          ]
+        }
+      ],
+      "joints": {
+        "articulation_roots": [
+          "/World/SO101/root_joint"
+        ],
+        "world_anchor_joints": [
+          "/World/SO101/root_joint"
+        ],
+        "driven_joint_count": 6,
+        "undriven_joint_count": 0
+      },
+      "placement": {
+        "base_link": "/World/SO101/base",
+        "base_link_min_z": 0.4,
+        "robot_min_z": 0.4,
+        "support_top_z": 0.4,
+        "gap_to_support_m": -0.0
+      },
+      "ok": true
+    },
+    "joint_state": {
+      "positions": [
+        1.262304067495279e-06,
+        0.006163416896015406,
+        0.009712853468954563,
+        0.0011658599833026528,
+        -3.750318137463182e-05,
+        -2.2317462935461663e-06
+      ],
+      "velocities": [
+        -9.840675375016872e-06,
+        -0.05883929878473282,
+        -0.0920042097568512,
+        -0.010929329320788383,
+        0.00035132962511852384,
+        2.110999594151508e-05
+      ],
+      "joint_names": [
+        "shoulder_pan",
+        "shoulder_lift",
+        "elbow_flex",
+        "wrist_flex",
+        "wrist_roll",
+        "gripper"
+      ]
+    },
+    "hold": {
+      "drift": [
+        5.554547707203872e-13,
+        1.5124185237525012e-10,
+        4.648866624989978e-09,
+        1.2584888686717477e-09,
+        5.678352753279992e-13,
+        2.8275672914190864e-09
+      ],
+      "final_velocity": [
+        5.8829295601636744e-12,
+        8.371778270621633e-10,
+        7.720137418232298e-09,
+        4.7177483253335595e-08,
+        7.24571704718846e-12,
+        1.083961986836357e-08
+      ],
+      "jitter_rms_velocity": [
+        8.717541425357647e-11,
+        4.154963649763129e-07,
+        6.242299637941191e-07,
+        8.505695209963534e-08,
+        2.1425095353774574e-09,
+        1.6203282226975624e-08
+      ],
+      "peak_effort": [
+        4.881620407104492e-05,
+        0.5385934710502625,
+        0.45266568660736084,
+        0.11705102026462555,
+        0.00015327706933021545,
+        0.003534475574269891
+      ],
+      "saturated_fraction": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "tracking": {
+      "target": [
+        0.479965,
+        0.4363325,
+        0.4225,
+        0.414515,
+        0.7103025,
+        0.4363325
+      ],
+      "max_error": 0.41659655569076537,
+      "error": [
+        -0.0022903965377807367,
+        -0.0072982371044159056,
+        -0.01765559673309325,
+        -0.0319275671386719,
+        -0.029565898647308297,
+        0.41659655569076537
+      ],
+      "measured_effort": [
+        0.1997489184141159,
+        0.058245543390512466,
+        0.2569809556007385,
+        0.23562294244766235,
+        0.03870438039302826,
+        0.12649431824684143
+      ],
+      "effort_saturated": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "repeat_spread": [
+        3.9696693420410156e-05,
+        7.778406143188477e-06,
+        9.512901306152344e-05,
+        0.00015723705291748047,
+        0.0010938644409179688,
+        0.0009647607803344727
+      ],
+      "repeats": 2
+    },
+    "causes": [
+      "controller"
+    ],
+    "ok": false
+  }
+}

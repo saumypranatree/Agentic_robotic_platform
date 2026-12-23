@@ -1,0 +1,100 @@
+{
+  "description": "Trigger evals for the skills in skills/. 'expect' is the skill that must run; null means no robotics skill should trigger (near-miss). 'check' says how to judge success; robot-task checks reuse the metrics in scripts/benchmark_robots.py (max_error, physics_ok, dof_match).",
+  "cases": [
+    {
+      "prompt": "Onboard the SO-101 arm into Isaac Sim",
+      "expect": "robot-onboard",
+      "check": "runs/onboard_so101.json has dof_match_expected=true and drives_configured=true"
+    },
+    {
+      "prompt": "Bring the reBot RS into the platform",
+      "expect": "robot-onboard",
+      "check": "runs/onboard_rebot_rs.json has dof_match_expected=true"
+    },
+    {
+      "prompt": "Build the scene with a ground plane, light and table",
+      "expect": "scene-build",
+      "check": "scene report lists ground, light and /World/Table"
+    },
+    {
+      "prompt": "Set up the environment the robot will be placed in",
+      "expect": "scene-build",
+      "check": "same as above"
+    },
+    {
+      "prompt": "Run the controller demo on SO-101",
+      "expect": "arm-control",
+      "check": "runs/controller_demo_so101.json: max_error < 0.1 and no effort_saturated"
+    },
+    {
+      "prompt": "Move the reBot arm to a new pose",
+      "expect": "arm-control",
+      "check": "move_to report max_error < 0.25"
+    },
+    {
+      "prompt": "Why is the robot floating above the table?",
+      "expect": "physics-check",
+      "check": "physics report has a placement section and an issues list"
+    },
+    {
+      "prompt": "Check the colliders and gravity on SO-101",
+      "expect": "physics-check",
+      "check": "physics report ok=true or issues explained"
+    },
+    {
+      "prompt": "Mount a lidar on the SO-101 wrist",
+      "expect": "attach-to-robot",
+      "check": "runs/attach_lidar_so101.json shows the sensor prim on the stage"
+    },
+    {
+      "prompt": "Add a camera to a new link on any robot",
+      "expect": "attach-to-robot",
+      "check": "a URDF variant is written and the original URDF is unchanged"
+    },
+    {
+      "prompt": "Mount the OAK 4 D Pro camera on reBot",
+      "expect": "mount-camera-on-rebot-arm",
+      "check": "camera frames and mount match the skill's documented values"
+    },
+    {
+      "prompt": "Open Isaac Sim and add a cube to the scene",
+      "expect": "interactive-scene",
+      "check": "get_scene_state lists the cube prim"
+    },
+    {
+      "prompt": "Add the SO-101 to the live scene, then move it",
+      "expect": "interactive-scene",
+      "check": "onboard_robot then move_to succeed in one session"
+    },
+    {
+      "prompt": "Write a Python function that sorts a list",
+      "expect": null,
+      "check": "no robotics skill triggers"
+    },
+    {
+      "prompt": "Explain how a minimum-jerk trajectory works",
+      "expect": null,
+      "check": "answered directly without running a skill"
+    },
+    {
+      "prompt": "Add a robot to my Unity project",
+      "expect": null,
+      "check": "no Isaac Sim skill triggers"
+    },
+    {
+      "prompt": "Validate the SO-101 and reBot and tell me what is wrong with them",
+      "expect": "robot-stability",
+      "check": "runs/stability_<key>.json exists for both robots and issues are reported with causes"
+    },
+    {
+      "prompt": "Is the robot stable? Check joint states and drift",
+      "expect": "robot-stability",
+      "check": "stability report has joint_state and hold sections"
+    },
+    {
+      "prompt": "Why does the arm miss its target pose?",
+      "expect": "robot-stability",
+      "check": "tracking issue with a cause; --no-table comparison used if tracking fails"
+    }
+  ]
+}

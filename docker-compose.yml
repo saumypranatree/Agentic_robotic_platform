@@ -1,9 +1,10 @@
 services:
   isaac-sim:
     build: .
-    # The dashboard's "Restart simulation" button calls the `shutdown` action;
-    # Docker then starts a fresh Isaac Sim (also recovers from crashes).
-    restart: unless-stopped
+    # "Restart simulation" calls `shutdown` (exit code 1) and Docker starts a
+    # fresh Isaac Sim, which also recovers crashes. "Exit simulation" calls
+    # `exit` (exit code 0), which on-failure leaves stopped.
+    restart: on-failure
     environment:
       - ACCEPT_EULA=Y
     volumes:

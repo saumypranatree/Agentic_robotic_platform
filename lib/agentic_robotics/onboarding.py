@@ -10,6 +10,7 @@ Source priority per robot:
      the result under usd/robots/<key>/ so later runs skip straight to #1.
 """
 from agentic_robotics.robot_registry import RobotSpec
+from agentic_robotics.steplog import step
 
 
 def onboard_robot(world, spec: RobotSpec, position=None, rest_on: str | None = None) -> dict:
@@ -28,17 +29,22 @@ def onboard_robot(world, spec: RobotSpec, position=None, rest_on: str | None = N
     # path/URL, and get referenced into the stage the same way. (A USD
     # import command's own returned prim_path isn't reliably usable
     # directly when `dest_path` is set -- see _import_from_urdf.)
+    step(f"Looking up {spec.key} model source")
     if spec.usd_path and spec.usd_path.exists():
         source_usd = str(spec.usd_path)
+        step(f"Using cached USD {spec.usd_path.name}")
         report["source"] = f"local_usd:{source_usd}"
     elif nucleus_url:
         source_usd = nucleus_url
+        step("Using ready-made USD from NVIDIA Nucleus")
         report["source"] = f"nucleus_usd:{source_usd}"
     else:
+        step("No cached USD -- importing from URDF (slow, one time)")
         source_usd = _import_from_urdf(spec)
         report["source"] = f"urdf_import:{spec.urdf_path}"
 
     prim_path = spec.mount_prim
+    step(f"Adding robot to the stage at {prim_path}")
     add_reference_to_stage(source_usd, prim_path)
     report["prim_path"] = prim_path
     if position is not None:
@@ -46,21 +52,26 @@ def onboard_robot(world, spec: RobotSpec, position=None, rest_on: str | None = N
             from isaacsim.core.utils.stage import get_current_stage
             from agentic_robotics.physics_check import resting_z
 
+            step(f"Computing height so the base rests on {rest_on}")
             position = [position[0], position[1], resting_z(get_current_stage(), prim_path, rest_on)]
             report["position"] = position
+        step(f"Anchoring the base at {[round(float(v), 3) for v in position]}")
         _place_base(prim_path, position)
 
+    step("Resetting physics and creating the articulation")
     world.reset()
     articulation = SingleArticulation(prim_path, name=spec.key)
     world.scene.add(articulation)
     world.reset()
     articulation.initialize()
 
+    step(f"Articulation ready: {articulation.num_dof} joints")
     report["num_dof"] = articulation.num_dof
     report["dof_names"] = list(articulation.dof_names)
     report["expected_joint_names"] = list(spec.joint_names)
     report["dof_match_expected"] = list(articulation.dof_names) == list(spec.joint_names)
 
+    step("Configuring joint drives (stiffness, damping, effort limits)")
     _configure_drives(articulation, spec)
     report["drives_configured"] = True
 

@@ -3,13 +3,40 @@ import { AppStreamer } from '@nvidia/omniverse-webrtc-streaming-library';
 const resultEl = document.getElementById('result')!;
 const streamStatusEl = document.getElementById('stream-status')!;
 const robotButtonsEl = document.getElementById('robot-buttons')!;
+const jointPanelEl = document.getElementById('joint-panel')!;
 const controlButtonsEl = document.getElementById('control-buttons')!;
+
+const stepsEl = document.getElementById('steps')!;
+let lastStepId = 0;
+
+// Show what the session is doing, step by step -- for actions started here
+// and for actions started by an agent over MCP (both go through the bridge).
+async function pollSteps(): Promise<void> {
+  try {
+    const { steps } = await (await fetch(`/steps?since=${lastStepId}`)).json();
+    if (!steps.length) return;
+    if (lastStepId === 0) stepsEl.replaceChildren();
+    for (const s of steps) {
+      const li = document.createElement('li');
+      li.className = s.status;
+      const mark = { start: '\u25B6 ', ok: '\u2714 ', error: '\u2716 ', info: '' }[s.status as string] ?? '';
+      li.textContent = mark + s.message;
+      stepsEl.appendChild(li);
+      lastStepId = s.id;
+    }
+    stepsEl.scrollTop = stepsEl.scrollHeight;
+  } catch {
+    // bridge restarting -- ids start over on the next session
+    lastStepId = 0;
+  }
+}
+setInterval(pollSteps, 500);
 
 let busy = false;
 
 function setBusy(value: boolean): void {
   busy = value;
-  document.querySelectorAll('aside button').forEach((b) => ((b as HTMLButtonElement).disabled = value));
+  document.querySelectorAll('aside button, aside input').forEach((b) => ((b as HTMLButtonElement).disabled = value));
 }
 
 async function call(action: string, args: Record<string, unknown> = {}): Promise<any> {
@@ -51,6 +78,46 @@ async function testMove(robot: string): Promise<void> {
   await run(`Test move ${robot}`, 'move_to', { robot, joint_positions: target });
 }
 
+const ROBOT_LABELS: Record<string, string> = { so101: 'SO-101', rebot_rs: 'reBot RS' };
+
+// One slider per joint, limited to the joint's range. Releasing a slider
+// moves the arm to the pose shown by all the sliders.
+async function renderJointPanel(robot: string | undefined): Promise<void> {
+  if (!robot) {
+    jointPanelEl.textContent = 'Add a robot first.';
+    return;
+  }
+  const state = await call('get_joint_state', { robot });
+  if (state.error) {
+    jointPanelEl.textContent = state.error;
+    return;
+  }
+  const sliders: HTMLInputElement[] = [];
+  jointPanelEl.replaceChildren();
+  (state.joint_names as string[]).forEach((name, i) => {
+    const row = document.createElement('div');
+    row.className = 'joint';
+    const text = document.createElement('label');
+    const value = document.createElement('span');
+    text.append(name, value);
+    const slider = document.createElement('input');
+    slider.type = 'range';
+    slider.min = String(state.lower[i]);
+    slider.max = String(state.upper[i]);
+    slider.step = '0.01';
+    slider.value = String(Math.min(Math.max(state.positions[i], state.lower[i]), state.upper[i]));
+    slider.disabled = busy;
+    const show = () => (value.textContent = `${Number(slider.value).toFixed(2)} rad`);
+    show();
+    slider.oninput = show;
+    slider.onchange = () =>
+      run(`Move ${robot} joints`, 'move_to', { robot, joint_positions: sliders.map((s) => Number(s.value)), duration_s: 1.0 });
+    sliders.push(slider);
+    row.append(text, slider);
+    jointPanelEl.appendChild(row);
+  });
+}
+
 async function refreshRobots(): Promise<void> {
   const { known, onboarded } = await call('list_robots');
   robotButtonsEl.replaceChildren();
@@ -59,7 +126,8 @@ async function refreshRobots(): Promise<void> {
     robotButtonsEl.textContent = `${onboarded[0]} is on the table. Use Restart simulation to pick a different robot.`;
   } else {
     for (const robot of known as string[]) {
-      button(robotButtonsEl, `Add ${robot}`, () => run(`Add ${robot}`, 'onboard_robot', { robot }));
+      const label = ROBOT_LABELS[robot] ?? robot;
+      button(robotButtonsEl, `Add ${label}`, () => run(`Add ${label}`, 'onboard_robot', { robot }));
     }
   }
   for (const robot of onboarded as string[]) {
@@ -67,7 +135,9 @@ async function refreshRobots(): Promise<void> {
     button(controlButtonsEl, `Home ${robot}`, () => run(`Home ${robot}`, 'home', { robot }));
     button(controlButtonsEl, `Test move ${robot}`, () => testMove(robot));
   }
-  if (!onboarded.length) controlButtonsEl.textContent = 'Add a robot first.';}
+  if (!onboarded.length) controlButtonsEl.textContent = 'Add a robot first.';
+  await renderJointPanel(onboarded[0]);
+}
 
 document.getElementById('add-cube')!.onclick = () =>
   run('Add cube', 'add_primitive', {
@@ -95,6 +165,25 @@ document.getElementById('restart')!.onclick = async () => {
       await new Promise((r) => setTimeout(r, 3000));
     }
   }
+};
+
+const exitBtn = document.getElementById('exit')!;
+let exitArmed: number | undefined;
+exitBtn.onclick = async () => {
+  // Two clicks: the first arms the button, the second closes Isaac Sim for good.
+  if (exitArmed === undefined) {
+    exitBtn.textContent = 'Click again to confirm exit';
+    exitArmed = window.setTimeout(() => {
+      exitArmed = undefined;
+      exitBtn.textContent = 'Exit simulation';
+    }, 4000);
+    return;
+  }
+  window.clearTimeout(exitArmed);
+  setBusy(true);
+  resultEl.textContent = 'Closing Isaac Sim...';
+  await call('exit').catch(() => {});
+  resultEl.textContent = 'Isaac Sim stopped. Start it again with `docker compose up`.';
 };
 
 function connectStream(): void {

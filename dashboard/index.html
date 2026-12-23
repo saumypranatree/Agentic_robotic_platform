@@ -9,9 +9,20 @@
     #stream-status { padding: 6px 10px; font-size: 13px; background: #24272c; }
     #remote-video { flex: 1; width: 100%; min-height: 0; background: #000; outline: none; }
     aside { width: 300px; padding: 12px; background: #24272c; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+    #robot-buttons, #control-buttons { display: flex; flex-direction: column; gap: 6px; }
+    .joint { font-size: 12px; }
+    .joint label { display: flex; justify-content: space-between; }
+    .joint input { width: 100%; }
     h3 { margin: 12px 0 4px; font-size: 13px; text-transform: uppercase; color: #9aa0a6; }
     button { padding: 8px; border: 0; border-radius: 4px; background: #3b6fd6; color: #fff; cursor: pointer; font-size: 14px; }
     button:disabled { background: #4a4d52; cursor: wait; }
+    #steps { margin: 0; padding: 8px; background: #111; font-size: 12px; max-height: 45vh; overflow-y: auto; list-style: none; }
+    #steps li { padding: 2px 0; }
+    #steps .start { color: #8ab4f8; font-weight: bold; }
+    #steps .ok { color: #81c995; }
+    #steps .error { color: #f28b82; }
+    #steps .info { color: #c8cacd; padding-left: 14px; }
+    details summary { cursor: pointer; font-size: 12px; color: #9aa0a6; }
     pre { margin: 0; padding: 8px; background: #111; font-size: 11px; white-space: pre-wrap; word-break: break-word; max-height: 40vh; overflow-y: auto; }
   </style>
 </head>
@@ -26,13 +37,20 @@
     <div id="robot-buttons"></div>
     <h3>Control</h3>
     <div id="control-buttons"></div>
+    <h3>Joint control</h3>
+    <div id="joint-panel">Add a robot first.</div>
     <h3>Scene</h3>
     <button id="add-cube">Add cube</button>
     <button id="scene-state">Show scene state</button>
     <h3>Session</h3>
     <button id="restart" style="background:#b3402f">Restart simulation</button>
-    <h3>Last result</h3>
-    <pre id="result">-</pre>
+    <button id="exit" style="background:#b3402f">Exit simulation</button>
+    <h3>Agent steps</h3>
+    <ol id="steps"><li class="info">Waiting for an action...</li></ol>
+    <details>
+      <summary>Raw result</summary>
+      <pre id="result">-</pre>
+    </details>
   </aside>
   <script type="module" src="/src/main.ts"></script>
 </body>

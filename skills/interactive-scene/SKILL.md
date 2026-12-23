@@ -83,8 +83,10 @@ missing); pass `position` only to override that.
 
 One robot per session: after the first `onboard_robot`, onboarding a
 different robot returns an error. To switch arms or clear the scene, use the
-dashboard's Restart simulation button or call `shutdown_sim` -- Docker
-restarts Isaac Sim with an empty scene (wait for the bridge to answer again).
+dashboard's Restart simulation button or call `shutdown_sim`: Docker restarts Isaac Sim with an empty scene (wait for
+the bridge to answer again). To close Isaac Sim for good (frees the GPU), use
+the dashboard's Exit simulation button (two clicks) or `exit_sim`; it stays
+stopped until `docker compose up`.
 
 ## Sharing this with someone else
 

@@ -14,6 +14,8 @@ zero instead of jumping.
 """
 import numpy as np
 
+from agentic_robotics.steplog import step
+
 from agentic_robotics.robot_registry import RobotSpec
 
 
@@ -35,6 +37,8 @@ class ArmController:
             "positions": self.articulation.get_joint_positions().tolist(),
             "velocities": self.articulation.get_joint_velocities().tolist(),
             "joint_names": list(self.articulation.dof_names),
+            "lower": [j.lower for j in self.spec.joints],
+            "upper": [j.upper for j in self.spec.joints],
         }
 
     def _clamp(self, target: np.ndarray) -> np.ndarray:
@@ -67,6 +71,7 @@ class ArmController:
         view = getattr(self.articulation, "_articulation_view", self.articulation)
 
         num_steps = max(1, int(duration_s / self.physics_dt))
+        step(f"Moving {self.spec.key} to target over {duration_s}s ({num_steps} physics steps, gravity compensation {'on' if gravity_compensation else 'off'})")
         for i in range(1, num_steps + 1):
             s = _min_jerk_scale(np.array([i / num_steps]))[0]
             waypoint = start + (target - start) * s
@@ -75,6 +80,7 @@ class ArmController:
             self.world.step(render=render)
 
         final = np.asarray(self.articulation.get_joint_positions(), dtype=float)
+        step(f"Reached target, max joint error {float(np.max(np.abs(final - target))):.4f} rad")
         effort_limits = np.array([j.effort for j in self.spec.joints])
         measured_effort = np.abs(np.asarray(self.articulation.get_measured_joint_efforts(), dtype=float))
         return {

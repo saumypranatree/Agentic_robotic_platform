@@ -99,6 +99,7 @@ on the table, and see the scene's top-level prims. The arm is always
 mounted on a table (created automatically). One robot per session: once you
 pick an arm, the other is locked out until you click **Restart simulation**,
 which restarts Isaac Sim with an empty scene (takes a minute or two).
+**Exit simulation** (click twice to confirm) closes Isaac Sim for good and frees the GPU; start it again with `docker compose up`. The compose policy is `restart: on-failure`: Restart exits with code 1 and is relaunched, Exit exits with 0 and stays stopped.
 
 Stop with `Ctrl+C` / `docker compose down`. The repo is bind-mounted into
 the container, so edits to `lib/` or `scripts/` take effect on
@@ -156,3 +157,18 @@ joints track cleanly (sub-0.07 rad error during motion, sub-0.01 rad at
 rest).
 tach-to-robot/` and
 the "Interactive session" section above.
+
+## Benchmarking
+
+**Robot performance** (headless Isaac Sim; stop the Docker session first with `docker compose down`):
+
+    python3 scripts/benchmark_robots.py --repeats 3                    # all robots
+    python3 scripts/benchmark_robots.py --robot so101 --baseline runs/benchmark_<old>.json
+
+Each run onboards the robot, homes it, moves to the demo target, homes again and runs the physics check. It prints mean/min/max per metric (tracking error per move, saturated joints, physics issues, timings) and saves `runs/benchmark_<timestamp>.json`. With `--baseline`, it also prints the change against an earlier run, so a controller change shows up as a regression or improvement.
+
+**Skill triggering**: `evals/skills.json` has prompts with the skill each should trigger, plus near-miss prompts that should trigger none. Run them with the `skill-creator` skill's eval flow for trigger rate and pass rate.
+
+## Robot validation
+
+`check_stability` (MCP tool / bridge action) and `scripts/check_robot_stability.py` run a dynamic audit of an onboarded arm: joint-state sanity, hold drift/jitter/effort, demo-move tracking, repeatability, plus the static physics check. Each issue carries a likely cause (joints, drives, physics, collision, placement, controller). Use the `robot-validation-agent`; see `skills/robot-stability/SKILL.md`. The one-shot script writes `runs/stability_<key>.json` (`--no-table` isolates table collisions).

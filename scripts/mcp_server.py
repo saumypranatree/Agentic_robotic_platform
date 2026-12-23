@@ -121,6 +121,12 @@ def check_physics(robot: str) -> dict:
 
 
 @mcp.tool()
+def check_stability(robot: str) -> dict:
+    """Run a dynamic stability audit on an onboarded robot (the arm moves): joint-state sanity, hold drift/jitter/effort, demo-move tracking and repeatability, plus the static physics check. Returns ok and issues, each with a likely cause (joints/drives/physics/collision/placement/controller)."""
+    return _post("check_stability", {"robot": robot})
+
+
+@mcp.tool()
 def get_scene_state() -> dict:
     """List every prim currently under /World in the live scene."""
     return _post("get_scene_state", {})
@@ -130,6 +136,12 @@ def get_scene_state() -> dict:
 def shutdown_sim() -> dict:
     """Restart the Isaac Sim session: it exits and Docker starts a fresh one with an empty scene (takes a minute or two)."""
     return _post("shutdown", {})
+
+
+@mcp.tool()
+def exit_sim() -> dict:
+    """Close Isaac Sim for good (frees the GPU). Unlike shutdown_sim it is not restarted; start it again with `docker compose up`."""
+    return _post("exit", {})
 
 
 if __name__ == "__main__":

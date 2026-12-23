@@ -1,0 +1,421 @@
+{
+  "robot": "rebot_rs",
+  "table": true,
+  "onboarding": {
+    "robot": "rebot_rs",
+    "source": "local_usd:/home/saumy/agentic_robotics/usd/robots/rebot_rs/ReBot_Arm_RS_oak4d_D.usd",
+    "prim_path": "/World/RebotRS",
+    "position": [
+      0.33000000000000007,
+      0.0,
+      0.4000000029911819
+    ],
+    "num_dof": 6,
+    "dof_names": [
+      "joint1",
+      "joint2",
+      "joint3",
+      "joint4",
+      "joint5",
+      "joint6"
+    ],
+    "expected_joint_names": [
+      "joint1",
+      "joint2",
+      "joint3",
+      "joint4",
+      "joint5",
+      "joint6"
+    ],
+    "dof_match_expected": true,
+    "drives_configured": true
+  },
+  "stability": {
+    "robot": "rebot_rs",
+    "issues": [],
+    "physics": {
+      "robot_prim": "/World/RebotRS",
+      "issues": [],
+      "scene": {
+        "physics_scene": "/physicsScene",
+        "gravity_direction": [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        "gravity_magnitude": 9.8100004196167
+      },
+      "links": [
+        {
+          "geometry_count": 2,
+          "path": "/World/RebotRS/base_link",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 1.17739999294281,
+          "collider_count": 1,
+          "colliders": [
+            {
+              "path": "/World/RebotRS/base_link/collisions/base_link/mesh",
+              "type": "Mesh",
+              "enabled": true,
+              "approximation": "convexHull"
+            }
+          ]
+        },
+        {
+          "geometry_count": 2,
+          "path": "/World/RebotRS/link1",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 0.46549999713897705,
+          "collider_count": 1,
+          "colliders": [
+            {
+              "path": "/World/RebotRS/link1/collisions/link1/mesh",
+              "type": "Mesh",
+              "enabled": true,
+              "approximation": "convexHull"
+            }
+          ]
+        },
+        {
+          "geometry_count": 5,
+          "path": "/World/RebotRS/link2",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 1.5520000457763672,
+          "collider_count": 1,
+          "colliders": [
+            {
+              "path": "/World/RebotRS/link2/collisions/link2/mesh",
+              "type": "Mesh",
+              "enabled": true,
+              "approximation": "convexHull"
+            }
+          ]
+        },
+        {
+          "geometry_count": 7,
+          "path": "/World/RebotRS/link3",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 1.2519999742507935,
+          "collider_count": 1,
+          "colliders": [
+            {
+              "path": "/World/RebotRS/link3/collisions/link3/mesh",
+              "type": "Mesh",
+              "enabled": true,
+              "approximation": "convexHull"
+            }
+          ]
+        },
+        {
+          "geometry_count": 3,
+          "path": "/World/RebotRS/link4",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 0.46000000834465027,
+          "collider_count": 1,
+          "colliders": [
+            {
+              "path": "/World/RebotRS/link4/collisions/link4/mesh",
+              "type": "Mesh",
+              "enabled": true,
+              "approximation": "convexHull"
+            }
+          ]
+        },
+        {
+          "geometry_count": 4,
+          "path": "/World/RebotRS/link5",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 0.2012045681476593,
+          "collider_count": 1,
+          "colliders": [
+            {
+              "path": "/World/RebotRS/link5/collisions/link5/mesh",
+              "type": "Mesh",
+              "enabled": true,
+              "approximation": "convexHull"
+            }
+          ]
+        },
+        {
+          "geometry_count": 2,
+          "path": "/World/RebotRS/link6",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 0.10000000149011612,
+          "collider_count": 1,
+          "colliders": [
+            {
+              "path": "/World/RebotRS/link6/collisions/link6/mesh",
+              "type": "Mesh",
+              "enabled": true,
+              "approximation": "convexHull"
+            }
+          ]
+        },
+        {
+          "geometry_count": 0,
+          "path": "/World/RebotRS/gripper_end",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 9.999999974752427e-07,
+          "collider_count": 0,
+          "colliders": []
+        },
+        {
+          "geometry_count": 2,
+          "path": "/World/RebotRS/oak4_D_adapter_link",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 0.03579999879002571,
+          "collider_count": 1,
+          "colliders": [
+            {
+              "path": "/World/RebotRS/oak4_D_adapter_link/collisions/OAK4D_D_adapter/mesh",
+              "type": "Mesh",
+              "enabled": true,
+              "approximation": "convexHull"
+            }
+          ]
+        },
+        {
+          "geometry_count": 2,
+          "path": "/World/RebotRS/oak4_D_cradle_link",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 0.04190000146627426,
+          "collider_count": 1,
+          "colliders": [
+            {
+              "path": "/World/RebotRS/oak4_D_cradle_link/collisions/OAK4D_D_cradle/mesh",
+              "type": "Mesh",
+              "enabled": true,
+              "approximation": "convexHull"
+            }
+          ]
+        },
+        {
+          "geometry_count": 2,
+          "path": "/World/RebotRS/oak4_D_cap_right_link",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 0.03610000014305115,
+          "collider_count": 1,
+          "colliders": [
+            {
+              "path": "/World/RebotRS/oak4_D_cap_right_link/collisions/OAK4D_D_cap_right/mesh",
+              "type": "Mesh",
+              "enabled": true,
+              "approximation": "convexHull"
+            }
+          ]
+        },
+        {
+          "geometry_count": 2,
+          "path": "/World/RebotRS/oak4d_pro_link",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 0.6740000247955322,
+          "collider_count": 1,
+          "colliders": [
+            {
+              "path": "/World/RebotRS/oak4d_pro_link/collisions/oak4d_pro_collision_hull/mesh",
+              "type": "Mesh",
+              "enabled": true,
+              "approximation": "convexHull"
+            }
+          ]
+        },
+        {
+          "geometry_count": 0,
+          "path": "/World/RebotRS/oak4_rgb_optical_frame",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 9.999999747378752e-05,
+          "collider_count": 0,
+          "colliders": []
+        },
+        {
+          "geometry_count": 0,
+          "path": "/World/RebotRS/tcp",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 9.999999747378752e-05,
+          "collider_count": 0,
+          "colliders": []
+        },
+        {
+          "geometry_count": 0,
+          "path": "/World/RebotRS/oak4_stereo_neg_x_optical_frame",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 9.999999747378752e-05,
+          "collider_count": 0,
+          "colliders": []
+        },
+        {
+          "geometry_count": 0,
+          "path": "/World/RebotRS/oak4_stereo_pos_x_optical_frame",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 9.999999747378752e-05,
+          "collider_count": 0,
+          "colliders": []
+        }
+      ],
+      "joints": {
+        "articulation_roots": [
+          "/World/RebotRS/root_joint"
+        ],
+        "world_anchor_joints": [
+          "/World/RebotRS/root_joint"
+        ],
+        "driven_joint_count": 6,
+        "undriven_joint_count": 0
+      },
+      "placement": {
+        "base_link": "/World/RebotRS/base_link",
+        "base_link_min_z": 0.4,
+        "robot_min_z": 0.4,
+        "support_top_z": 0.4,
+        "gap_to_support_m": -0.0
+      },
+      "ok": true
+    },
+    "joint_state": {
+      "positions": [
+        -5.492767058967729e-07,
+        0.0011670422973111272,
+        0.00010922114597633481,
+        -0.0009628556435927749,
+        1.2619672133951099e-06,
+        -1.3300348200573353e-06
+      ],
+      "velocities": [
+        2.1842652131454088e-07,
+        -0.012767910957336426,
+        1.1406373232603073e-06,
+        0.014491058886051178,
+        -2.3069460439728573e-05,
+        1.8460363207850605e-05
+      ],
+      "joint_names": [
+        "joint1",
+        "joint2",
+        "joint3",
+        "joint4",
+        "joint5",
+        "joint6"
+      ]
+    },
+    "hold": {
+      "drift": [
+        1.0911331517135525e-12,
+        7.379466232960291e-15,
+        1.8939059209799325e-09,
+        5.3683713724383963e-11,
+        1.6333347434976941e-12,
+        4.974054276644414e-14
+      ],
+      "final_velocity": [
+        1.0790446661190778e-11,
+        1.429412144204889e-14,
+        3.308786133970898e-08,
+        1.9363309566866604e-10,
+        1.6064939309390347e-11,
+        4.3024495099443227e-13
+      ],
+      "jitter_rms_velocity": [
+        5.369555924959605e-11,
+        1.030254159067075e-07,
+        4.8519684825871496e-08,
+        8.884884329454209e-08,
+        1.1506707241232725e-10,
+        1.2245823679128614e-10
+      ],
+      "peak_effort": [
+        2.7705369575414807e-05,
+        1.368377685546875,
+        6.952104568481445,
+        2.2162721157073975,
+        7.88574106991291e-06,
+        0.0030636959709227085
+      ],
+      "saturated_fraction": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "tracking": {
+      "target": [
+        0.7,
+        0.785,
+        0.785,
+        0.3925,
+        0.3925,
+        0.785
+      ],
+      "max_error": 0.002155873775482209,
+      "error": [
+        -0.001892161369323686,
+        -0.002155873775482209,
+        -0.002114567756652863,
+        -0.0010690557956695712,
+        -0.0010824072360992587,
+        -0.0021556949615478826
+      ],
+      "measured_effort": [
+        0.018493831157684326,
+        0.8207647800445557,
+        6.608238220214844,
+        1.8890461921691895,
+        0.14541997015476227,
+        0.010976210236549377
+      ],
+      "effort_saturated": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "repeat_spread": [
+        2.0384788513183594e-05,
+        2.3365020751953125e-05,
+        2.2470951080322266e-05,
+        1.1563301086425781e-05,
+        1.1652708053588867e-05,
+        2.3365020751953125e-05
+      ],
+      "repeats": 2
+    },
+    "causes": [],
+    "ok": true
+  }
+}
