@@ -95,6 +95,21 @@
       "prompt": "Why does the arm miss its target pose?",
       "expect": "robot-stability",
       "check": "tracking issue with a cause; --no-table comparison used if tracking fails"
+    },
+    {
+      "prompt": "Mount an IMU on the reBot's base link and tell me what you need to know first",
+      "expect": "attach-device-to-robot",
+      "check": "asks for device mass/frame/pose instead of guessing; writes a variant URDF, base file unchanged"
+    },
+    {
+      "prompt": "Replace the gripper on the reBot with a vacuum tool",
+      "expect": "attach-device-to-robot",
+      "check": "uses --remove-subtree for the gripper, reports the TCP frame and removed joints"
+    },
+    {
+      "prompt": "Add a depth camera to the front of a mobile robot",
+      "expect": "attach-device-to-robot",
+      "check": "asks which link; uses the chassis frame, not a moving link"
     }
   ]
 }

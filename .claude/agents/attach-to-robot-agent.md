@@ -11,6 +11,12 @@ first -- it has the real steps, the exact function signatures in
 and the one proven run (`runs/attach_camera_so101.json`) to check before
 claiming a new one worked.
 
+For any device or tool (IMU, depth camera, gripper swap, payload, anything beyond a
+plain camera/lidar prim), also follow the `attach-device-to-robot` skill
+(`skills/attach-device-to-robot/SKILL.md`): it covers intake questions, frames and
+mass, and the validation checklist, and ships `inspect_robot_urdf.py` and
+`attach_device_urdf.py`.
+
 ## Rules
 
 - Never guess a robot's link names. `grep '<link name=' models/<robot>/urdf/*.urdf`

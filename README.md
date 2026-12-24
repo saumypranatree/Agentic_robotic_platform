@@ -94,7 +94,7 @@ compile inside the fresh container). It's ready when the log prints
 **http://localhost:8765**
 
 The dashboard shows the live Isaac Sim viewport (WebRTC stream) with
-buttons to pick the SO-101 or the reBot RS arm, home/move it, drop a cube
+buttons to pick the SO-101, the reBot RS arm, or the reBot RS (new USD) from `usd/robots/rebot_rs_new/` (6 arm joints + 2 gripper joints), home/move it, drop a cube
 on the table, and see the scene's top-level prims. The arm is always
 mounted on a table (created automatically). One robot per session: once you
 pick an arm, the other is locked out until you click **Restart simulation**,
@@ -172,3 +172,11 @@ Each run onboards the robot, homes it, moves to the demo target, homes again and
 ## Robot validation
 
 `check_stability` (MCP tool / bridge action) and `scripts/check_robot_stability.py` run a dynamic audit of an onboarded arm: joint-state sanity, hold drift/jitter/effort, demo-move tracking, repeatability, plus the static physics check. Each issue carries a likely cause (joints, drives, physics, collision, placement, controller). Use the `robot-validation-agent`; see `skills/robot-stability/SKILL.md`. The one-shot script writes `runs/stability_<key>.json` (`--no-table` isolates table collisions).
+
+## Adding a robot
+
+Add a `RobotSpec` to `lib/agentic_robotics/robot_registry.py` (joint names, limits, effort; `unit="m"` for prismatic joints) and its label to `ROBOT_LABELS` in `dashboard/src/main.ts`. The dashboard builds one slider per joint from the robot's own joint list, so 6, 8 or 10 joints need no UI change. The agents (controller, physics, stability, validation) read the same spec.
+
+## Attaching a device to a robot
+
+`skills/attach-device-to-robot/` is the workflow for adding, swapping or removing any device (camera, lidar, IMU, gripper, tool, payload) on any robot. Its helpers need only Python: `inspect_robot_urdf.py <urdf>` prints the link/joint tree, and `attach_device_urdf.py` writes a new URDF variant (the base file is never edited, and running it twice gives the same file). For the Isaac Sim camera or lidar prim, use `attach-to-robot`.
