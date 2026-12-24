@@ -36,7 +36,7 @@
       {
         "cause": "controller",
         "check": "tracking",
-        "detail": "gripper ends 0.417 rad off the demo target (limit 0.1)"
+        "detail": "gripper ends 0.417 rad off the demo target (limit 0.1); if it passes without the table (--no-table) the table is blocking it"
       }
     ],
     "physics": {

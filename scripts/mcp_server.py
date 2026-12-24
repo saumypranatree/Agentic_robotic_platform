@@ -45,7 +45,7 @@ def _post(action: str, args: dict) -> dict:
 
 @mcp.tool()
 def onboard_robot(robot: str, position: list[float] | None = None) -> dict:
-    """Load a registered robot (e.g. 'so101', 'rebot_rs') into the live Isaac Sim scene and configure its joint drives.
+    """Load a registered robot (e.g. 'so101', 'rebot_rs', 'rebot_rs_new'; see list_robots) into the live Isaac Sim scene and configure its joint drives.
     Only one robot per session: once one is onboarded, onboarding a different one returns an error until the session restarts.
     The arm is mounted on a table top (the table is created if missing); position: optional base [x, y, z] in meters to override that."""
     return _post("onboard_robot", {"robot": robot, "position": position})

@@ -5,7 +5,7 @@ to the onboarding, controller, or scene code. Joint limits below are read from
 each robot's own URDF; payload figures that are vendor-quoted rather than
 measured locally are marked as such.
 """
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -20,6 +20,7 @@ class JointSpec:
     upper: float
     effort: float  # N*m (or N for prismatic)
     velocity: float  # rad/s (or m/s)
+    unit: str = "rad"  # "rad" for revolute, "m" for prismatic (drives the dashboard label/step)
 
 
 @dataclass(frozen=True)
@@ -109,7 +110,27 @@ REBOT_RS = RobotSpec(
     ),
 )
 
-ROBOTS = {spec.key: spec for spec in (SO101, REBOT_RS)}
+# The same reBot RS arm, from the newer ReBot_Arm_RS.usd (base/physics/robot/sensor
+# layers, gripper prismatic joints present). Arm joint names, limits and efforts were
+# read from that USD and match REBOT_RS, so only identity and asset paths differ.
+REBOT_RS_NEW = replace(
+    REBOT_RS,
+    key="rebot_rs_new",
+    display_name="Seeed reBot Arm B601 (RS, new USD)",
+    usd_path=USD_DIR / "rebot_rs_new" / "ReBot_Arm_RS.usd",
+    mount_prim="/World/RebotRSNew",
+    # Gripper limits are from the USD (and the URDF: effort 500, velocity 10). Which
+    # end of the range is open vs closed has not been confirmed.
+    joints=REBOT_RS.joints
+    + (
+        JointSpec("gripper_joint1", 0.0, 0.05, 500.0, 10.0, unit="m"),
+        JointSpec("gripper_joint2", 0.0, 0.0715, 500.0, 10.0, unit="m"),
+    ),
+    home_position=REBOT_RS.home_position + (0.0, 0.0),
+    notes="Added from the user's ReBot_Arm_RS.usd: 6 arm joints plus 2 prismatic gripper joints, all read from the USD.",
+)
+
+ROBOTS = {spec.key: spec for spec in (SO101, REBOT_RS, REBOT_RS_NEW)}
 
 
 def get_robot(key: str) -> RobotSpec:

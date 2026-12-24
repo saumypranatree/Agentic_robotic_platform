@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "lib"))
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--robot", required=True, choices=["so101", "rebot_rs"])
+ap.add_argument("--robot", required=True, choices=["so101", "rebot_rs", "rebot_rs_new"])
 ap.add_argument("--mount-link", required=True, help="existing URDF link to attach the sensor near, e.g. wrist_link")
 ap.add_argument("--sensor", required=True, choices=["camera", "lidar"])
 ap.add_argument("--headless", action="store_true")

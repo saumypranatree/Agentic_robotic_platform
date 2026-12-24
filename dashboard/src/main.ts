@@ -74,11 +74,12 @@ async function testMove(robot: string): Promise<void> {
     resultEl.textContent = JSON.stringify(state, null, 2);
     return;
   }
-  const target = (state.positions as number[]).map((p) => p + 0.3);
+  // Nudge revolute joints only; a prismatic joint (gripper) would jump 0.3 m.
+  const target = (state.positions as number[]).map((p, i) => (state.units[i] === 'rad' ? p + 0.3 : p));
   await run(`Test move ${robot}`, 'move_to', { robot, joint_positions: target });
 }
 
-const ROBOT_LABELS: Record<string, string> = { so101: 'SO-101', rebot_rs: 'reBot RS' };
+const ROBOT_LABELS: Record<string, string> = { so101: 'SO-101', rebot_rs: 'reBot RS', rebot_rs_new: 'reBot RS (new USD)' };
 
 // One slider per joint, limited to the joint's range. Releasing a slider
 // moves the arm to the pose shown by all the sliders.
@@ -104,10 +105,10 @@ async function renderJointPanel(robot: string | undefined): Promise<void> {
     slider.type = 'range';
     slider.min = String(state.lower[i]);
     slider.max = String(state.upper[i]);
-    slider.step = '0.01';
+    slider.step = String((state.upper[i] - state.lower[i]) / 200);
     slider.value = String(Math.min(Math.max(state.positions[i], state.lower[i]), state.upper[i]));
     slider.disabled = busy;
-    const show = () => (value.textContent = `${Number(slider.value).toFixed(2)} rad`);
+    const show = () => (value.textContent = `${Number(slider.value).toFixed(state.units[i] === 'rad' ? 2 : 3)} ${state.units[i]}`);
     show();
     slider.oninput = show;
     slider.onchange = () =>

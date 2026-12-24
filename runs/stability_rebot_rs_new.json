@@ -1,0 +1,384 @@
+{
+  "robot": "rebot_rs_new",
+  "table": true,
+  "onboarding": {
+    "robot": "rebot_rs_new",
+    "source": "local_usd:/home/saumy/agentic_robotics/usd/robots/rebot_rs_new/ReBot_Arm_RS.usd",
+    "prim_path": "/World/RebotRSNew",
+    "position": [
+      0.33000000000000007,
+      0.0,
+      0.4000000029911819
+    ],
+    "num_dof": 8,
+    "dof_names": [
+      "joint1",
+      "joint2",
+      "joint3",
+      "joint4",
+      "joint5",
+      "joint6",
+      "gripper_joint1",
+      "gripper_joint2"
+    ],
+    "expected_joint_names": [
+      "joint1",
+      "joint2",
+      "joint3",
+      "joint4",
+      "joint5",
+      "joint6",
+      "gripper_joint1",
+      "gripper_joint2"
+    ],
+    "dof_match_expected": true,
+    "drives_configured": true
+  },
+  "stability": {
+    "robot": "rebot_rs_new",
+    "issues": [],
+    "physics": {
+      "robot_prim": "/World/RebotRSNew",
+      "issues": [],
+      "scene": {
+        "physics_scene": "/physicsScene",
+        "gravity_direction": [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        "gravity_magnitude": 9.8100004196167
+      },
+      "links": [
+        {
+          "geometry_count": 2,
+          "path": "/World/RebotRSNew/root_joint/base_link",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 1.17739999294281,
+          "collider_count": 1,
+          "colliders": [
+            {
+              "path": "/World/RebotRSNew/root_joint/base_link/collisions/base_link/mesh",
+              "type": "Mesh",
+              "enabled": true,
+              "approximation": "convexHull"
+            }
+          ]
+        },
+        {
+          "geometry_count": 2,
+          "path": "/World/RebotRSNew/root_joint/link1",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 0.46549999713897705,
+          "collider_count": 1,
+          "colliders": [
+            {
+              "path": "/World/RebotRSNew/root_joint/link1/collisions/link1/mesh",
+              "type": "Mesh",
+              "enabled": true,
+              "approximation": "convexHull"
+            }
+          ]
+        },
+        {
+          "geometry_count": 5,
+          "path": "/World/RebotRSNew/root_joint/link2",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 1.5520000457763672,
+          "collider_count": 1,
+          "colliders": [
+            {
+              "path": "/World/RebotRSNew/root_joint/link2/collisions/link2/mesh",
+              "type": "Mesh",
+              "enabled": true,
+              "approximation": "convexHull"
+            }
+          ]
+        },
+        {
+          "geometry_count": 7,
+          "path": "/World/RebotRSNew/root_joint/link3",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 1.2519999742507935,
+          "collider_count": 1,
+          "colliders": [
+            {
+              "path": "/World/RebotRSNew/root_joint/link3/collisions/link3/mesh",
+              "type": "Mesh",
+              "enabled": true,
+              "approximation": "convexHull"
+            }
+          ]
+        },
+        {
+          "geometry_count": 3,
+          "path": "/World/RebotRSNew/root_joint/link4",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 0.46000000834465027,
+          "collider_count": 1,
+          "colliders": [
+            {
+              "path": "/World/RebotRSNew/root_joint/link4/collisions/link4/mesh",
+              "type": "Mesh",
+              "enabled": true,
+              "approximation": "convexHull"
+            }
+          ]
+        },
+        {
+          "geometry_count": 4,
+          "path": "/World/RebotRSNew/root_joint/link5",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 0.2012045681476593,
+          "collider_count": 1,
+          "colliders": [
+            {
+              "path": "/World/RebotRSNew/root_joint/link5/collisions/link5/mesh",
+              "type": "Mesh",
+              "enabled": true,
+              "approximation": "convexHull"
+            }
+          ]
+        },
+        {
+          "geometry_count": 2,
+          "path": "/World/RebotRSNew/root_joint/link6",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 0.10000000149011612,
+          "collider_count": 1,
+          "colliders": [
+            {
+              "path": "/World/RebotRSNew/root_joint/link6/collisions/link6/mesh",
+              "type": "Mesh",
+              "enabled": true,
+              "approximation": "convexHull"
+            }
+          ]
+        },
+        {
+          "geometry_count": 4,
+          "path": "/World/RebotRSNew/root_joint/gripper_end",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 0.6499999761581421,
+          "collider_count": 1,
+          "colliders": [
+            {
+              "path": "/World/RebotRSNew/root_joint/gripper_end/collisions/gripper_end/mesh",
+              "type": "Mesh",
+              "enabled": true,
+              "approximation": "convexHull"
+            }
+          ]
+        },
+        {
+          "geometry_count": 3,
+          "path": "/World/RebotRSNew/root_joint/gripper_left",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 0.07519999891519547,
+          "collider_count": 1,
+          "colliders": [
+            {
+              "path": "/World/RebotRSNew/root_joint/gripper_left/collisions/gripper_left/mesh",
+              "type": "Mesh",
+              "enabled": true,
+              "approximation": "convexHull"
+            }
+          ]
+        },
+        {
+          "geometry_count": 3,
+          "path": "/World/RebotRSNew/root_joint/gripper_right",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 0.07519999891519547,
+          "collider_count": 1,
+          "colliders": [
+            {
+              "path": "/World/RebotRSNew/root_joint/gripper_right/collisions/gripper_right/mesh",
+              "type": "Mesh",
+              "enabled": true,
+              "approximation": "convexHull"
+            }
+          ]
+        }
+      ],
+      "joints": {
+        "articulation_roots": [
+          "/World/RebotRSNew/root_joint/root_joint"
+        ],
+        "world_anchor_joints": [
+          "/World/RebotRSNew/root_joint/root_joint"
+        ],
+        "driven_joint_count": 8,
+        "undriven_joint_count": 0
+      },
+      "placement": {
+        "base_link": "/World/RebotRSNew/root_joint/base_link",
+        "base_link_min_z": 0.4,
+        "robot_min_z": 0.4,
+        "support_top_z": 0.4,
+        "gap_to_support_m": -0.0
+      },
+      "ok": true
+    },
+    "joint_state": {
+      "positions": [
+        -6.307490707513352e-07,
+        0.0001960729423444718,
+        -4.832135891774669e-05,
+        -0.13366533815860748,
+        -9.876242074824404e-06,
+        0.000932195398490876,
+        1.0023513574708431e-08,
+        2.0029422387324303e-07
+      ],
+      "velocities": [
+        -7.635508154635318e-06,
+        3.0687078833580017e-06,
+        0.0017591079231351614,
+        0.40529465675354004,
+        9.321767720393836e-05,
+        -0.001119135064072907,
+        -6.218372163857566e-07,
+        3.082456316860771e-07
+      ],
+      "joint_names": [
+        "joint1",
+        "joint2",
+        "joint3",
+        "joint4",
+        "joint5",
+        "joint6",
+        "gripper_joint1",
+        "gripper_joint2"
+      ]
+    },
+    "hold": {
+      "drift": [
+        5.523444982641346e-12,
+        5.280394177464842e-11,
+        3.930886727232519e-09,
+        1.511365965711775e-08,
+        8.125300432482163e-11,
+        1.6931619994942082e-10,
+        5.204713396378402e-11,
+        5.380405565524882e-10
+      ],
+      "final_velocity": [
+        1.3430365326805305e-11,
+        7.644371358139779e-09,
+        1.2821179673494498e-08,
+        4.987247947951801e-09,
+        3.558591754604379e-10,
+        2.539998433803703e-09,
+        6.249025186200186e-10,
+        6.416085440719144e-09
+      ],
+      "jitter_rms_velocity": [
+        3.5819316012820234e-08,
+        8.48142306829579e-08,
+        1.510108505801857e-06,
+        3.3183929947103926e-06,
+        2.6483804956754087e-07,
+        1.0578350043166434e-07,
+        3.9773651113853034e-08,
+        2.3366540574648744e-07
+      ],
+      "peak_effort": [
+        0.000554170401301235,
+        1.7944444417953491,
+        8.878658294677734,
+        2.9033703804016113,
+        7.690850179642439e-05,
+        0.001300745876505971,
+        0.0009752144105732441,
+        0.0010611992329359055
+      ],
+      "saturated_fraction": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "tracking": {
+      "target": [
+        0.7,
+        0.785,
+        0.785,
+        0.3925,
+        0.3925,
+        0.785,
+        0.0125,
+        0.017875
+      ],
+      "max_error": 0.0023740696907043612,
+      "error": [
+        -0.0017550110816955122,
+        -0.0021168923377991034,
+        -0.0019600725173950506,
+        -0.0001179742813110507,
+        -0.0023740696907043612,
+        -0.0018669700622558905,
+        -3.267433494329522e-05,
+        -5.036322772502752e-05
+      ],
+      "measured_effort": [
+        0.017533600330352783,
+        0.6381744146347046,
+        6.4450812339782715,
+        1.6992226839065552,
+        0.11894379556179047,
+        0.002817310392856598,
+        0.5506799221038818,
+        0.5514727830886841
+      ],
+      "effort_saturated": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "repeat_spread": [
+        1.8537044525146484e-05,
+        2.3066997528076172e-05,
+        1.9848346710205078e-05,
+        4.023313522338867e-06,
+        2.8192996978759766e-05,
+        1.913309097290039e-05,
+        3.7066638469696045e-07,
+        5.19677996635437e-07
+      ],
+      "repeats": 2
+    },
+    "causes": [],
+    "ok": true
+  }
+}

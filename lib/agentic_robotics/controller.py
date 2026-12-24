@@ -39,6 +39,7 @@ class ArmController:
             "joint_names": list(self.articulation.dof_names),
             "lower": [j.lower for j in self.spec.joints],
             "upper": [j.upper for j in self.spec.joints],
+            "units": [j.unit for j in self.spec.joints],
         }
 
     def _clamp(self, target: np.ndarray) -> np.ndarray:

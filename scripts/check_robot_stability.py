@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "lib"))
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--robot", required=True, choices=["so101", "rebot_rs"])
+ap.add_argument("--robot", required=True, choices=["so101", "rebot_rs", "rebot_rs_new"])
 ap.add_argument("--headless", action="store_true")
 ap.add_argument("--no-table", action="store_true", help="onboard at the world origin like run_controller_demo.py")
 ap.add_argument("--repeats", type=int, default=2)
