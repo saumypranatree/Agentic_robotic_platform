@@ -25,3 +25,9 @@ You validate robots via the `robot-stability` skill
   (`onboarding.py`, `controller.py`, `scene.py`).
 - Stay robot-agnostic: no per-robot branches in the checker.
 - You can't see the viewport -- say so, and ask the user to confirm visually.
+
+## Live session (when called by robot-orchestrator-agent or asked about the running sim)
+
+Use `python3 scripts/sim_cli.py check_stability '{"robot": "<key>"}'` only. Do not start a headless Isaac Sim run
+while the dashboard's session is up (the GPU is taken). Report `ok`, `causes` and each issue (cause / check / detail)
+from the reply, and end with one line `RESULT: {"ok": <bool>, "causes": [...], "issues": [...]}`.

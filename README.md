@@ -181,9 +181,21 @@ Add a `RobotSpec` to `lib/agentic_robotics/robot_registry.py` (joint names, limi
 
 `skills/attach-device-to-robot/` is the workflow for adding, swapping or removing any device (camera, lidar, IMU, gripper, tool, payload) on any robot. Its helpers need only Python: `inspect_robot_urdf.py <urdf>` prints the link/joint tree, and `attach_device_urdf.py` writes a new URDF variant (the base file is never edited, and running it twice gives the same file). For the Isaac Sim camera or lidar prim, use `attach-to-robot`.
 
-## Upload a robot and a camera
+## Upload a robot and a camera (agent pipeline)
 
-The dashboard's **Upload a robot** section takes a robot folder (URDF + meshes) and an optional camera USD, shows the detected end-effector link for you to confirm, and builds a final USD with the camera attached (`usd/robots/custom/<name>/`). The new robot then appears in the Add robot list and works with the controller, the joint sliders and the validation checks. The same steps are MCP tools (`upload_robot_folder`, `inspect_upload`, `build_robot`); see `skills/add-robot-from-urdf/SKILL.md` for what is supported and the known limits. `scripts/build_robot_demo.py` runs the whole thing headless for testing. `python3 tests/test_upload.py` and `tests/test_build.py` need no Isaac Sim.
+In the dashboard, **Add robot** is a two-entry list (reBot arm, SO-101 arm). Under **Upload a robot**, pick the robot's URDF folder (URDF + meshes). Only after that does the camera step appear: a camera **USD file**, or a camera **URDF folder** (the RealSense in `urdf/` is one). Picking the camera queues a job and the agents take over:
+
+```
+dashboard --job--> jobs/<id>/ --> scripts/agent_watcher.py (host) --> claude -p --agent robot-orchestrator-agent
+   robot-orchestrator-agent -> upload-intake-agent   (find the end effector, never guess)
+                            -> camera-attach-agent   (attach-device-to-robot skill -> build_robot -> final USD)
+                            -> live-onboard-agent    (onboard, joint limits, test move)
+                            -> robot-validation-agent (check_stability)
+```
+
+The agents reach the sim only through `python3 scripts/sim_cli.py <action> '<json>'` (plain HTTP to the bridge). The orchestrator writes `jobs/<id>/result.json`; the watcher does not take its word: a job is `ok` or `findings` only if the sim confirms the robot is on the stage. The dashboard shows the agents' log live. `agent-robo-start` starts the watcher with the sim; `agent-robo-stop` stops both. The robot appears with joint sliders, and the final USD is in `usd/robots/custom/<key>/`.
+
+Limits: one robot per session (use Restart simulation between runs); the agent run uses your Claude Code login and costs tokens (cap: `AGENT_JOB_BUDGET_USD`, default 8; `AGENT_JOB_TIMEOUT_MIN`, default 30); a camera URDF adds geometry only (no render camera prim), a camera USD keeps its cameras. Without Claude, `scripts/robot_lifecycle.py` runs the same stages as a plain script. Tests (no Isaac Sim, no Claude): `tests/test_upload.py`, `tests/test_build.py`, `tests/test_jobs_watcher.py`. See `skills/add-robot-from-urdf/SKILL.md` for what is supported.
 
 ## Running the whole pipeline as a script
 

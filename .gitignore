@@ -24,3 +24,4 @@ runs/*.log
 # Dashboard uploads and robots built from them (large; local to this machine)
 uploads/
 usd/robots/custom/
+jobs/

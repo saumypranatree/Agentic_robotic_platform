@@ -41,7 +41,7 @@ from agentic_robotics.onboarding import onboard_robot  # noqa: E402
 from agentic_robotics.report import write_report  # noqa: E402
 from agentic_robotics.robot_registry import BUILTIN_KEYS, ROBOTS, get_robot, load_custom_robots  # noqa: E402
 from agentic_robotics.physics_check import check_robot_physics  # noqa: E402
-from agentic_robotics import agent_loop, robot_build  # noqa: E402
+from agentic_robotics import agent_loop, jobs, robot_build  # noqa: E402
 from agentic_robotics.stability_check import check_robot_stability  # noqa: E402
 from agentic_robotics.scene import TABLE_PATH, build_environment, table_mount_position  # noqa: E402
 from isaacsim.core.utils.stage import get_current_stage  # noqa: E402
@@ -172,7 +172,7 @@ def _inspect_upload(upload_id: str, urdf: str | None = None) -> dict:
 
 def _build_robot(upload_id: str, key: str, display_name: str, mount_link: str, urdf: str | None = None,
                  camera_usd: str | None = None, replace_gripper: bool = False,
-                 xyz: str = "0 0 0", rpy: str = "0 0 0") -> dict:
+                 xyz: str = "0 0 0", rpy: str = "0 0 0", camera_urdf: str | None = None) -> dict:
     """URDF upload (+ camera USD) -> registered robot with a final USD. Refuses
     to overwrite a robot that is on the stage right now."""
     if key in onboarded:
@@ -180,9 +180,37 @@ def _build_robot(upload_id: str, key: str, display_name: str, mount_link: str, u
     try:
         return robot_build.build_robot(upload_id=upload_id, key=key, display_name=display_name,
                                        mount_link=mount_link, urdf=urdf, camera_usd=camera_usd,
-                                       replace_gripper=replace_gripper, xyz=xyz, rpy=rpy)
+                                       replace_gripper=replace_gripper, xyz=xyz, rpy=rpy,
+                                       camera_urdf=camera_urdf)
     except (robot_build.BuildError, robot_build.UrdfError) as exc:
         return {"error": str(exc)}
+
+
+def _submit_job(upload_id: str, camera: str, xyz: str = "0 0 0", rpy: str = "0 0 0") -> dict:
+    """Queue the agent pipeline (a host watcher runs the orchestrator agent) for an uploaded
+    robot + camera. Everything the agents are told is validated here, not taken from the browser."""
+    if onboarded:
+        return {"error": f"'{next(iter(onboarded))}' is on the stage; the pipeline needs an empty session "
+                         "(one robot per session). Use Restart simulation first."}
+    try:
+        info = robot_build.inspect_upload(upload_id)
+    except robot_build.BuildError as exc:
+        return {"error": str(exc)}
+    kinds = {"usd": info["camera_usd_candidates"], "urdf": info["camera_urdf_candidates"]}
+    kind = next((k for k, files in kinds.items() if camera in files), None)
+    if kind is None:
+        return {"error": f"camera {camera!r} is not in the upload; found {kinds}"}
+    key = jobs.unique_key(info["suggested_key"], set(ROBOTS))
+    job = jobs.new_job(upload_id, {"kind": kind, "path": camera}, key, info.get("robot") or key, xyz, rpy)
+    return {"job_id": job["id"], "robot_key": key, "camera_kind": kind}
+
+
+def _job_status(job_id: str) -> dict:
+    try:
+        job = jobs.read_job(job_id)
+    except jobs.JobError as exc:
+        return {"error": str(exc)}
+    return {**job, "log": jobs.tail_log(job_id)}
 
 
 def _agent_build(args: dict, call_tool) -> dict:
@@ -224,6 +252,8 @@ for name, fn in {
     "check_stability": _check_stability,
     "inspect_upload": _inspect_upload,
     "build_robot": _build_robot,
+    "submit_job": _submit_job,
+    "job_status": _job_status,
     "shutdown": _shutdown,
     "exit": _exit,
 }.items():

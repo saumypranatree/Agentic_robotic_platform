@@ -37,6 +37,34 @@ def links_of(urdf):
     return {l.get("name") for l in ET.parse(urdf).getroot().findall("link")}
 
 
+def camera_urdf_tests():
+    """A camera given as a device URDF folder (RealSense D435i) is merged by the attach skill."""
+    rs = next(REPO.glob("urdf/realsense-d435i-urdf/*/realsense-d435i.urdf"), None) if (REPO / "urdf").is_dir() else None
+    if rs is None:
+        print("SKIPPED camera-URDF tests: no RealSense URDF under urdf/")
+        return
+    ur, cd = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
+    for base, prefix in ((PIPER, "robot/agilex-piper"), (rs.parent, "camera/realsense-d435i")):
+        for f in base.rglob("*"):
+            if f.is_file() and f.suffix.lower() in U.ALLOWED_EXT:
+                data = f.read_bytes()
+                U.save_stream("t2", f"{prefix}/{f.relative_to(base)}", io.BytesIO(data), len(data), root=ur)
+    info = B.inspect_upload("t2", root=ur)
+    # the camera's URDF must not be taken for the robot, and is listed as a camera
+    assert info["urdf"] == "robot/agilex-piper/agilex-piper.urdf", info["urdf"]
+    assert info["camera_urdf_candidates"] == ["camera/realsense-d435i/realsense-d435i.urdf"], info
+    kw = dict(upload_id="t2", key="piper_rs", display_name="Piper + RealSense", mount_link="link6",
+              camera_urdf=info["camera_urdf_candidates"][0], xyz="0 0 0.05", upload_root=ur, custom_dir=cd)
+    p = B.prepare_variant(**kw)
+    assert p["camera_kind"] == "urdf" and p["spec"].num_dof == 8, p["camera_kind"]
+    assert "cam_d435i" in links_of(p["variant_urdf"]), links_of(p["variant_urdf"])
+    p2 = B.prepare_variant(**{**kw, "key": "piper_rs2", "replace_gripper": True})
+    assert p2["spec"].num_dof == 6 and not ({"link7", "link8"} & links_of(p2["variant_urdf"]))
+    fails(lambda: B.prepare_variant(**{**kw, "camera_urdf": "camera/none.urdf"}), "not in the upload")
+    fails(lambda: B.prepare_variant(**{**kw, "camera_usd": "camera/x.usd"}), "not both")
+    shutil.rmtree(ur); shutil.rmtree(cd)
+
+
 def main():
     if not PIPER.is_dir() or not CAMERA.is_file():
         print(f"SKIPPED: needs {PIPER} and {CAMERA} on this machine")
@@ -90,6 +118,7 @@ def main():
     U.save_stream("t1", "r/a.urdf", io.BytesIO(b"<robot xmlns:xacro='x'><xacro:macro/></robot>"), 45, root=ur4)
     fails(lambda: B.inspect_upload("t1", root=ur4), "xacro")
     shutil.rmtree(ur); shutil.rmtree(cd)
+    camera_urdf_tests()
     print("build tests passed")
 
 

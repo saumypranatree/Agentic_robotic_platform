@@ -31,6 +31,7 @@ CAMERA_PREFIX = "cam_"
 CAMERA_LINK = "camera_mount"
 _KEY_RE = re.compile(r"^[a-z][a-z0-9_]{1,30}$")
 USD_EXT = (".usd", ".usda", ".usdc", ".usdz")
+CAMERA_DIR = "camera"  # uploads of the camera (a USD file, or a URDF folder) go under this folder
 
 
 class BuildError(ValueError):
@@ -45,7 +46,9 @@ def inspect_upload(upload_id: str, urdf: str | None = None, root: Path = upload.
     """What the dashboard shows after an upload: the URDF's links and joints,
     the detected end effector, and any camera USD files that came with it."""
     try:
-        urdfs = find_files(upload_id, (".urdf",), root)
+        # Camera files are uploaded under camera/; only the rest can be the robot.
+        all_urdfs = find_files(upload_id, (".urdf",), root)
+        urdfs = [f for f in all_urdfs if not f.startswith(CAMERA_DIR + "/")]
     except upload.UploadError as exc:
         raise BuildError(str(exc)) from None
     if not urdfs:
@@ -62,6 +65,7 @@ def inspect_upload(upload_id: str, urdf: str | None = None, root: Path = upload.
         raise BuildError(str(exc)) from None
     info["urdf"] = urdf
     info["camera_usd_candidates"] = find_files(upload_id, USD_EXT, root)
+    info["camera_urdf_candidates"] = [f for f in all_urdfs if f.startswith(CAMERA_DIR + "/")]
     info["suggested_key"] = re.sub(r"[^a-z0-9]+", "_", (info.get("robot") or "robot").lower()).strip("_")[:30] or "robot"
     return info
 
@@ -97,6 +101,7 @@ def prepare_variant(
     rpy: str = "0 0 0",
     upload_root: Path = upload.UPLOAD_ROOT,
     custom_dir: Path = CUSTOM_DIR,
+    camera_urdf: str | None = None,
 ) -> dict:
     """Copy the sources next to the output, edit the URDF, build the RobotSpec.
     Nothing is registered yet."""
@@ -108,7 +113,9 @@ def prepare_variant(
     urdf = info["urdf"]
     if mount_link not in info["links"]:
         raise BuildError(f"mount link '{mount_link}' is not in the URDF; links: {info['links']}")
-    if replace_gripper and not camera_usd:
+    if camera_usd and camera_urdf:
+        raise BuildError("give the camera as a USD file or a URDF, not both")
+    if replace_gripper and not (camera_usd or camera_urdf):
         raise BuildError("'replace gripper' only applies when a camera is attached")
     if replace_gripper and not info["gripper_links"]:
         raise BuildError("no gripper detected in this URDF, so there is nothing to replace")
@@ -116,6 +123,8 @@ def prepare_variant(
         raise BuildError(f"camera file must be one of {USD_EXT}")
     if camera_usd and camera_usd not in info["camera_usd_candidates"]:
         raise BuildError(f"camera file {camera_usd!r} is not in the upload")
+    if camera_urdf and camera_urdf not in info["camera_urdf_candidates"]:
+        raise BuildError(f"camera URDF {camera_urdf!r} is not in the upload; found {info['camera_urdf_candidates']}")
 
     base = upload.upload_dir(upload_id, upload_root)
     src_urdf = base / urdf
@@ -156,6 +165,27 @@ def prepare_variant(
         camera_link = CAMERA_PREFIX + CAMERA_LINK
         step(f"Fixed camera frame '{camera_link}' to {mount_link}"
              + (" (gripper removed)" if replace_gripper else ""))
+    elif camera_urdf:
+        # A device URDF is merged into the robot URDF by the attach skill; its meshes come along as links.
+        cam_parts = Path(camera_urdf).parts  # camera/<folder>/.../x.urdf
+        cam_root = base / cam_parts[0] / cam_parts[1] if len(cam_parts) > 2 else base / cam_parts[0]
+        cam_rel_urdf = Path(*cam_parts[2:]) if len(cam_parts) > 2 else Path(cam_parts[-1])
+        missing = _check_mesh_files(base / camera_urdf, cam_root)
+        if missing:
+            raise BuildError("the camera URDF refers to meshes that cannot be found:\n  " + "\n  ".join(missing[:8]))
+        cam_dst = out / "camera"
+        shutil.copytree(cam_root, cam_dst)
+        variant = base_urdf.with_name(f"{base_urdf.stem}_{key}_cam.urdf")
+        cmd = [sys.executable, str(ATTACH_SCRIPT), "--base", str(base_urdf), "--device", str(cam_dst / cam_rel_urdf),
+               "--parent", mount_link, "--xyz", xyz, "--rpy", rpy, "--prefix", CAMERA_PREFIX, "--out", str(variant)]
+        if replace_gripper:
+            for g in _gripper_roots(info):
+                cmd += ["--remove-subtree", g]
+        done = subprocess.run(cmd, capture_output=True, text=True)
+        if done.returncode != 0:
+            raise BuildError("attaching the camera URDF failed: " + (done.stderr or done.stdout).strip()[-400:])
+        camera_rel = None
+        step(f"Merged camera URDF {camera_urdf} onto {mount_link}" + (" (gripper removed)" if replace_gripper else ""))
     else:
         camera_rel = None
 
@@ -164,6 +194,7 @@ def prepare_variant(
     for w in warnings:
         step(f"Warning: {w}", "info")
     return {"spec": spec, "warnings": warnings, "variant_urdf": str(variant), "camera_link": camera_link,
+            "camera_kind": "usd" if camera_usd else "urdf" if camera_urdf else None,
             "camera_rel": camera_rel, "out_dir": str(out), "removed_gripper": replace_gripper}
 
 
@@ -224,6 +255,15 @@ def import_and_attach(prepared: dict) -> dict:
         report.update(camera_attached=True, camera_prim=str(child.GetPath()), camera_prims=n_cam_prims,
                       physics_stripped=stripped)
         step(f"Camera attached at {child.GetPath()} ({n_cam_prims} prims, {stripped} physics APIs removed)")
+
+    if prepared["camera_kind"] == "urdf":
+        merged = [p.GetName() for p in stage.Traverse() if p.GetName().startswith(CAMERA_PREFIX)]
+        if not merged:
+            raise BuildError("the camera URDF was merged but no camera link survived the USD import")
+        report["camera_attached"] = True
+        report["camera_prims"] = len(merged)
+        report["warnings"].append("camera URDF gives geometry only: no render camera prim was created")
+        step(f"Camera URDF links in the USD: {len(merged)}")
 
     register_robot(spec)
     save_custom_robot(spec)

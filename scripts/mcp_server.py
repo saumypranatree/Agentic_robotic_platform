@@ -198,14 +198,14 @@ def inspect_upload(upload_id: str) -> dict:
 @mcp.tool()
 def build_robot(upload_id: str, key: str, mount_link: str, display_name: str | None = None,
                 camera_usd: str | None = None, replace_gripper: bool = False,
-                xyz: str = "0 0 0", rpy: str = "0 0 0") -> dict:
+                xyz: str = "0 0 0", rpy: str = "0 0 0", camera_urdf: str | None = None) -> dict:
     """Build a robot from an upload: edit the URDF (add the camera frame at mount_link, optionally removing the
-    gripper), import it to USD, attach the camera USD, and register it as a robot called `key` (lowercase letters,
+    gripper), import it to USD, attach the camera (a USD file as camera_usd, or a device URDF as camera_urdf), and register it as a robot called `key` (lowercase letters,
     digits, _ and -). Returns the final USD path; then use onboard_robot(key) to put it on the table. xyz is metres
     and rpy radians, in the mount link's frame. Errors say what to fix (missing meshes, unknown link, ...)."""
     return _post("build_robot", {"upload_id": upload_id, "key": key, "display_name": display_name or key,
                                  "mount_link": mount_link, "camera_usd": camera_usd,
-                                 "replace_gripper": replace_gripper, "xyz": xyz, "rpy": rpy})
+                                 "camera_urdf": camera_urdf, "replace_gripper": replace_gripper, "xyz": xyz, "rpy": rpy})
 
 
 @mcp.tool()

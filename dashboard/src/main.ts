@@ -3,6 +3,8 @@ import { AppStreamer } from '@nvidia/omniverse-webrtc-streaming-library';
 const resultEl = document.getElementById('result')!;
 const streamStatusEl = document.getElementById('stream-status')!;
 const robotButtonsEl = document.getElementById('robot-buttons')!;
+const robotNoteEl = document.getElementById('robot-note')!;
+const robotSelectEl = document.getElementById('robot-select') as HTMLSelectElement;
 const jointPanelEl = document.getElementById('joint-panel')!;
 const controlButtonsEl = document.getElementById('control-buttons')!;
 
@@ -94,8 +96,6 @@ async function testMove(robot: string): Promise<void> {
   await run(`Test move ${robot}`, 'move_to', { robot, joint_positions: target });
 }
 
-const ROBOT_LABELS: Record<string, string> = { so101: 'SO-101', rebot_rs: 'reBot arm with camera', rebot_rs_new: 'reBot arm' };
-
 // One slider per joint, limited to the joint's range. Releasing a slider
 // moves the arm to the pose shown by all the sliders.
 async function renderJointPanel(robot: string | undefined): Promise<void> {
@@ -135,18 +135,12 @@ async function renderJointPanel(robot: string | undefined): Promise<void> {
 }
 
 async function refreshRobots(): Promise<void> {
-  const { robots, onboarded } = await call('list_robots');
-  robotButtonsEl.replaceChildren();
+  const { onboarded } = await call('list_robots');
+  robotButtonsEl.hidden = onboarded.length > 0;
+  robotNoteEl.textContent = onboarded.length
+    ? `${onboarded[0]} is on the table. Use Restart simulation to pick a different robot.`
+    : '';
   controlButtonsEl.replaceChildren();
-  if (onboarded.length) {
-    robotButtonsEl.textContent = `${onboarded[0]} is on the table. Use Restart simulation to pick a different robot.`;
-  } else {
-    for (const r of robots as { key: string; display_name: string }[]) {
-      // Built-in robots have short dashboard names; uploaded ones use the name the user gave.
-      const label = ROBOT_LABELS[r.key] ?? r.display_name;
-      button(robotButtonsEl, `Add ${label}`, () => run(`Add ${label}`, 'onboard_robot', { robot: r.key }));
-    }
-  }
   for (const robot of onboarded as string[]) {
     button(controlButtonsEl, `Check physics ${robot}`, () => run(`Check physics ${robot}`, 'check_physics', { robot }));
     button(controlButtonsEl, `Home ${robot}`, () => run(`Home ${robot}`, 'home', { robot }));
@@ -155,6 +149,11 @@ async function refreshRobots(): Promise<void> {
   if (!onboarded.length) controlButtonsEl.textContent = 'Add a robot first.';
   await renderJointPanel(onboarded[0]);
 }
+
+document.getElementById('add-robot')!.onclick = () => {
+  const label = robotSelectEl.selectedOptions[0].textContent;
+  run(`Add ${label}`, 'onboard_robot', { robot: robotSelectEl.value });
+};
 
 document.getElementById('add-cube')!.onclick = () =>
   run('Add cube', 'add_primitive', {
@@ -236,24 +235,30 @@ function connectStream(): void {
 refreshRobots();
 connectStream();
 
-// ---- Upload a robot (+ camera) and build the final USD -------------------------------------------
+// ---- Upload a robot URDF and a camera; the agents do the rest ------------------------------------
+// 1. the robot URDF folder is uploaded and inspected, 2. the camera (a USD file or a URDF folder) is
+// uploaded and the job is queued: a host watcher runs the orchestrator agent, which attaches the camera
+// at the end effector, builds the final USD, onboards the robot and validates it.
 const MAX_FILE_BYTES = 200 * 1024 * 1024; // keep in step with lib/agentic_robotics/upload.py
 const UPLOAD_EXT = new Set(['.urdf', '.stl', '.obj', '.dae', '.mtl', '.png', '.jpg', '.jpeg', '.usd', '.usda', '.usdc', '.usdz']);
 const robotFolderEl = document.getElementById('robot-folder') as HTMLInputElement;
-const cameraFileEl = document.getElementById('camera-file') as HTMLInputElement;
+const cameraStepEl = document.getElementById('camera-step')!;
+const cameraUsdEl = document.getElementById('camera-usd') as HTMLInputElement;
+const cameraUrdfEl = document.getElementById('camera-urdf') as HTMLInputElement;
 const uploadStatusEl = document.getElementById('upload-status')!;
-const buildFormEl = document.getElementById('build-form')!;
-const buildNameEl = document.getElementById('build-name') as HTMLInputElement;
-const buildLinkEl = document.getElementById('build-link') as HTMLSelectElement;
-const buildReplaceEl = document.getElementById('build-replace') as HTMLInputElement;
-const buildXyzEl = document.getElementById('build-xyz') as HTMLInputElement;
-const buildRpyEl = document.getElementById('build-rpy') as HTMLInputElement;
-let currentUpload: { id: string; urdf: string; camera?: string; gripperLinks: string[] } | undefined;
+const jobLogEl = document.getElementById('job-log')!;
+let uploadId: string | undefined;
+let jobRunning = false;
 
 const extOf = (name: string): string => name.slice(name.lastIndexOf('.')).toLowerCase();
+const pathOf = (f: File): string => f.webkitRelativePath || f.name;
 
-async function sendFile(uploadId: string, path: string, file: File): Promise<string | undefined> {
-  const res = await fetch(`/upload?upload=${encodeURIComponent(uploadId)}&path=${encodeURIComponent(path)}`, {
+function setUploadInputs(enabled: boolean): void {
+  for (const el of [robotFolderEl, cameraUsdEl, cameraUrdfEl]) el.disabled = !enabled;
+}
+
+async function sendFile(id: string, path: string, file: File): Promise<string | undefined> {
+  const res = await fetch(`/upload?upload=${encodeURIComponent(id)}&path=${encodeURIComponent(path)}`, {
     method: 'POST',
     body: file,
   });
@@ -261,59 +266,47 @@ async function sendFile(uploadId: string, path: string, file: File): Promise<str
   return (await res.json().catch(() => ({ error: `HTTP ${res.status}` }))).error as string;
 }
 
-async function uploadAndInspect(): Promise<void> {
+// Sends the files one by one; returns an error message, or undefined when all went through.
+async function sendAll(id: string, files: File[], prefix: string, what: string): Promise<string | undefined> {
+  const wanted = files.filter((f) => UPLOAD_EXT.has(extOf(f.name)) && f.size <= MAX_FILE_BYTES);
+  let done = 0;
+  for (const f of wanted) {
+    const error = await sendFile(id, prefix + pathOf(f), f);
+    if (error) return `Upload stopped at ${pathOf(f)}:\n${error}`;
+    uploadStatusEl.textContent = `Uploading ${what} ${++done}/${wanted.length}...`;
+  }
+  if (!wanted.length) return `No mesh, image, URDF or USD files found in the ${what}.`;
+  return undefined;
+}
+
+async function uploadRobot(): Promise<void> {
   const folder = Array.from(robotFolderEl.files ?? []);
-  if (!folder.length) return;
-  buildFormEl.hidden = true;
+  if (!folder.length || jobRunning) return;
+  cameraStepEl.hidden = true;
+  jobLogEl.hidden = true;
   setBusy(true);
   try {
-    const uploadId = `u${Date.now().toString(36)}`;
-    const wanted = folder.filter((f) => UPLOAD_EXT.has(extOf(f.name)) && f.size <= MAX_FILE_BYTES);
-    const skipped = folder.length - wanted.length;
-    let done = 0;
-    for (const f of wanted) {
-      const error = await sendFile(uploadId, f.webkitRelativePath || f.name, f);
-      if (error) {
-        uploadStatusEl.textContent = `Upload stopped at ${f.webkitRelativePath || f.name}:\n${error}`;
-        return;
-      }
-      uploadStatusEl.textContent = `Uploading ${++done}/${wanted.length}...`;
+    const id = `u${Date.now().toString(36)}`;
+    const error = await sendAll(id, folder, '', 'robot folder');
+    if (error) {
+      uploadStatusEl.textContent = error;
+      return;
     }
-    const camera = cameraFileEl.files?.[0];
-    let cameraPath: string | undefined;
-    if (camera) {
-      cameraPath = `camera/${camera.name}`;
-      const error = await sendFile(uploadId, cameraPath, camera);
-      if (error) {
-        uploadStatusEl.textContent = `Camera upload failed:\n${error}`;
-        return;
-      }
-    }
-    const info = await call('inspect_upload', { upload_id: uploadId });
+    const info = await call('inspect_upload', { upload_id: id });
     if (info.error) {
       uploadStatusEl.textContent = info.error;
       return;
     }
-    currentUpload = { id: uploadId, urdf: info.urdf, camera: cameraPath, gripperLinks: info.gripper_links ?? [] };
-    buildLinkEl.replaceChildren();
-    for (const link of info.links as string[]) {
-      const opt = document.createElement('option');
-      opt.value = link;
-      opt.textContent = link === info.end_effector ? `${link} (detected end effector)` : link;
-      buildLinkEl.appendChild(opt);
-    }
-    buildLinkEl.value = info.end_effector ?? buildLinkEl.value;
-    buildNameEl.value = info.suggested_key;
-    buildReplaceEl.checked = false;
-    buildReplaceEl.disabled = !cameraPath || !currentUpload.gripperLinks.length;
-    const notes = [
-      `${info.robot}: ${info.movable_joints.length} movable joints, end effector ${info.end_effector ?? 'unclear: pick it below'}.`,
-      cameraPath ? `Camera: ${camera!.name}.` : 'No camera chosen: the robot is built without one.',
-      skipped ? `${skipped} file(s) skipped (not a mesh, image, URDF or USD).` : '',
+    uploadId = id;
+    uploadStatusEl.textContent = [
+      `${info.robot}: ${info.movable_joints.length} movable joints.`,
+      info.end_effector ? `End effector: ${info.end_effector}.` : 'End effector unclear: the agents will say what they need.',
+      'Now add the camera (step 2).',
       ...(info.warnings as string[]),
-    ].filter(Boolean);
-    uploadStatusEl.textContent = notes.join('\n');
-    buildFormEl.hidden = false;
+    ].join('\n');
+    cameraUsdEl.value = '';
+    cameraUrdfEl.value = '';
+    cameraStepEl.hidden = false;
   } catch (err) {
     uploadStatusEl.textContent = `Upload failed: ${err}`;
   } finally {
@@ -321,43 +314,76 @@ async function uploadAndInspect(): Promise<void> {
   }
 }
 
-robotFolderEl.onchange = uploadAndInspect;
-cameraFileEl.onchange = () => {
-  if (robotFolderEl.files?.length) uploadAndInspect();
-};
-
-document.getElementById('build-robot')!.onclick = async () => {
-  if (!currentUpload) return;
-  const result = await run('Build robot', 'build_robot', {
-    upload_id: currentUpload.id,
-    urdf: currentUpload.urdf,
-    key: buildNameEl.value.trim(),
-    display_name: buildNameEl.value.trim(),
-    mount_link: buildLinkEl.value,
-    camera_usd: currentUpload.camera,
-    replace_gripper: buildReplaceEl.checked,
-    xyz: buildXyzEl.value,
-    rpy: buildRpyEl.value,
-  });
-  if (result && !result.error) {
-    uploadStatusEl.textContent = `Built ${result.robot}. Final USD: ${result.usd_path}\nIt is now in the Add robot list.`;
-    buildFormEl.hidden = true;
-  } else if (result?.error) {
-    uploadStatusEl.textContent = result.error;
+async function uploadCameraAndStart(files: File[], kind: 'usd' | 'urdf'): Promise<void> {
+  if (!files.length || !uploadId || jobRunning) return;
+  setBusy(true);
+  try {
+    let cameraPath: string;
+    if (kind === 'usd') {
+      cameraPath = `camera/${files[0].name}`;
+      const error = await sendFile(uploadId, cameraPath, files[0]);
+      if (error) {
+        uploadStatusEl.textContent = `Camera upload failed:\n${error}`;
+        return;
+      }
+    } else {
+      const urdfs = files.filter((f) => extOf(f.name) === '.urdf');
+      if (urdfs.length !== 1) {
+        uploadStatusEl.textContent = `The camera folder must hold exactly one .urdf file (found ${urdfs.length}).`;
+        return;
+      }
+      const error = await sendAll(uploadId, files, 'camera/', 'camera folder');
+      if (error) {
+        uploadStatusEl.textContent = error;
+        return;
+      }
+      cameraPath = `camera/${pathOf(urdfs[0])}`;
+    }
+    const job = await call('submit_job', { upload_id: uploadId, camera: cameraPath });
+    if (job.error) {
+      uploadStatusEl.textContent = job.error;
+      return;
+    }
+    uploadStatusEl.textContent = `Camera uploaded (${kind}). Agents started for ${job.robot_key}.`;
+    followJob(job.job_id);
+  } catch (err) {
+    uploadStatusEl.textContent = `Camera upload failed: ${err}`;
+  } finally {
+    setBusy(false);
+    if (jobRunning) setUploadInputs(false);
   }
-};
+}
 
-document.getElementById('agent-build')!.onclick = async () => {
-  if (!currentUpload) return;
-  const result = await run('Agent build', 'agent_build', {
-    upload_id: currentUpload.id,
-    request: (document.getElementById('agent-request') as HTMLTextAreaElement).value,
-  });
-  if (!result) return;
-  if (result.built) {
-    uploadStatusEl.textContent = `The agent built ${result.robot} in ${result.steps} step(s). Final USD: ${result.usd_path}\n${result.final}`;
-    buildFormEl.hidden = true;
-  } else {
-    uploadStatusEl.textContent = result.needs_input ? `The agent asks: ${result.needs_input}` : (result.error ?? 'The agent did not finish.');
-  }
-};
+function followJob(jobId: string): void {
+  jobRunning = true;
+  setUploadInputs(false);
+  jobLogEl.hidden = false;
+  const timer = window.setInterval(async () => {
+    try {
+      const job = await call('job_status', { job_id: jobId });
+      if (job.error) throw new Error(job.error);
+      jobLogEl.textContent = (job.log as string[]).join('\n');
+      jobLogEl.scrollTop = jobLogEl.scrollHeight;
+      if (job.status === 'queued' || job.status === 'running') {
+        uploadStatusEl.textContent = job.status === 'queued'
+          ? 'Waiting for the agent watcher (is agent-robo-start running it?)...'
+          : `Agents running: stage ${job.stage}`;
+        return;
+      }
+      window.clearInterval(timer);
+      jobRunning = false;
+      setUploadInputs(true);
+      uploadStatusEl.textContent = `${job.status.toUpperCase()}: ${job.summary}`;
+      await refreshRobots();
+    } catch (err) {
+      window.clearInterval(timer);
+      jobRunning = false;
+      setUploadInputs(true);
+      uploadStatusEl.textContent = `Lost the job (${err}). The sim may have restarted.`;
+    }
+  }, 1500);
+}
+
+robotFolderEl.onchange = uploadRobot;
+cameraUsdEl.onchange = () => uploadCameraAndStart(Array.from(cameraUsdEl.files ?? []), 'usd');
+cameraUrdfEl.onchange = () => uploadCameraAndStart(Array.from(cameraUrdfEl.files ?? []), 'urdf');

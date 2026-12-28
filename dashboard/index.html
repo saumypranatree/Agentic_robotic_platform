@@ -10,6 +10,11 @@
     #remote-video { flex: 1; width: 100%; min-height: 0; background: #000; outline: none; }
     aside { width: 300px; padding: 12px; background: #24272c; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
     #robot-buttons, #control-buttons { display: flex; flex-direction: column; gap: 6px; }
+    #robot-buttons[hidden], #camera-step[hidden], #job-log[hidden] { display: none; }
+    #robot-buttons select { padding: 7px; background: #111; color: #e8eaed; border: 1px solid #555; border-radius: 4px; font-size: 14px; }
+    #robot-note { font-size: 12px; color: #c8cacd; }
+    #camera-step { display: flex; flex-direction: column; }
+    #job-log { max-height: 30vh; }
     .joint { font-size: 12px; }
     .joint label { display: flex; justify-content: space-between; }
     .joint input { width: 100%; }
@@ -24,10 +29,6 @@
     .pick { display: block; padding: 8px; border: 1px dashed #555; border-radius: 4px; font-size: 13px; cursor: pointer; margin-bottom: 6px; }
     .pick input { display: block; margin-top: 4px; font-size: 12px; max-width: 100%; }
     #upload-status { font-size: 12px; color: #c8cacd; margin: 4px 0; white-space: pre-wrap; }
-    #build-form { display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
-    #build-form[hidden] { display: none; }
-    #build-form input[type=text], #build-form select, #build-form textarea { width: 100%; box-sizing: border-box; background: #111; color: #e8eaed; border: 1px solid #555; border-radius: 4px; padding: 5px; }
-    #build-form .check { display: flex; gap: 6px; align-items: center; }
     #achieved { margin: 0; padding: 8px; background: #111; font-size: 12px; max-height: 20vh; overflow-y: auto; list-style: none; }
     #achieved li { padding: 2px 0; }
     #achieved .ok { color: #81c995; }
@@ -47,22 +48,22 @@
   </div>
   <aside>
     <h3>Add robot</h3>
-    <div id="robot-buttons"></div>
-    <h3>Upload a robot</h3>
-    <label class="pick">Robot folder (URDF + meshes)<input type="file" id="robot-folder" webkitdirectory></label>
-    <label class="pick">Camera USD (optional)<input type="file" id="camera-file" accept=".usd,.usda,.usdc,.usdz"></label>
-    <div id="upload-status">Pick the robot folder to start.</div>
-    <div id="build-form" hidden>
-      <label>Name <input type="text" id="build-name"></label>
-      <label>Camera goes on link <select id="build-link"></select></label>
-      <label class="check"><input type="checkbox" id="build-replace"> Replace the gripper with the camera</label>
-      <label>Offset xyz (m) <input type="text" id="build-xyz" value="0 0 0"></label>
-      <label>Rotation rpy (rad) <input type="text" id="build-rpy" value="0 0 0"></label>
-      <button id="build-robot">Build robot</button>
-      <label>Or tell the agent what you want
-        <textarea id="agent-request" rows="2" placeholder="e.g. put the camera on the end effector and replace the gripper"></textarea></label>
-      <button id="agent-build">Let the agent build it</button>
+    <div id="robot-buttons">
+      <select id="robot-select">
+        <option value="rebot_rs_new">reBot arm</option>
+        <option value="so101">SO-101 arm</option>
+      </select>
+      <button id="add-robot">Add robot</button>
     </div>
+    <div id="robot-note"></div>
+    <h3>Upload a robot</h3>
+    <label class="pick">1. Robot URDF folder (URDF + meshes)<input type="file" id="robot-folder" webkitdirectory></label>
+    <div id="camera-step" hidden>
+      <label class="pick">2. Camera USD file<input type="file" id="camera-usd" accept=".usd,.usda,.usdc,.usdz"></label>
+      <label class="pick">or camera URDF folder<input type="file" id="camera-urdf" webkitdirectory></label>
+    </div>
+    <div id="upload-status">Pick the robot URDF folder to start.</div>
+    <pre id="job-log" hidden></pre>
     <h3>Control</h3>
     <div id="control-buttons"></div>
     <h3>Joint control</h3>

@@ -166,7 +166,7 @@ class BridgeServer:
         fn = self._actions.get(action)
         if fn is None:
             return {"error": f"unknown action '{action}'. Known actions: {sorted(self._actions)}"}
-        logged = action != "list_robots"  # polled by the dashboard; not an agent step
+        logged = action not in ("list_robots", "job_status")  # polled by the dashboard; not agent steps
         if logged:
             step(f"{action} {json.dumps(args)}" if args else action, "start")
         try:
