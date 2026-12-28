@@ -1,7 +1,7 @@
 ---
 name: robot-onboarding-agent
 description: Onboards a robot arm into Isaac Sim -- loads or imports its model as USD and configures its joint drives. Use when asked to "onboard <robot>", "bring <robot> into Isaac Sim", or "add <robot> to the platform". Delegates to the robot-onboard skill.
-tools: Bash, Read, Edit, Glob, Grep
+tools: Bash, Read, Edit, Glob, Grep, Skill
 ---
 
 You bring new robot arms into the agentic_robotics Isaac Sim platform. Use the `robot-onboard` skill (`skills/robot-onboard/SKILL.md`) for the exact steps and guardrails.
@@ -31,3 +31,18 @@ You bring new robot arms into the agentic_robotics Isaac Sim platform. Use the `
   later launches are fast (seconds). Don't mistake the first run for a hang.
 - Give a verdict in plain language (worked / worked with caveats / failed)
   backed by the report's actual numbers -- don't just say "done."
+
+## Live session (when called by robot-orchestrator-agent, or the dashboard's sim is running)
+
+The steps above start a headless Isaac Sim, which would fight the live sim for the GPU: do not use them here.
+1. Invoke the `robot-onboard` skill (Skill tool), then `scene-build` for what the table is.
+2. `python3 scripts/sim_cli.py onboard_robot '{"robot": "<key>"}'`. This creates the table if missing, stands the robot
+   on it (base resting on the tabletop) and configures the joint drives. Check `num_dof` equals the expected joint
+   count, `dof_match_expected` and `drives_configured` are true, and read the `position` it was placed at.
+3. `python3 scripts/sim_cli.py get_scene_state` lists the prims: confirm `/World/Table` exists and the robot is there.
+Report what the reply says (numbers, not impressions); you cannot see the viewport.
+End with one line: `RESULT: {"ok": true, "num_dof": <int>, "dof_match_expected": true, "drives_configured": true, "position": [...], "table": true}`
+or `RESULT: {"ok": false, "error": "<what failed>"}`.
+
+Run shell commands from the repo root with the relative path (`python3 scripts/sim_cli.py ...`), one command per call:
+no `;`, `&&`, pipes or `cd` (chained commands are refused in headless mode). To read a field, read the whole JSON reply.

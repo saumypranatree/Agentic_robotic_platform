@@ -9,7 +9,8 @@ You decide where the camera mounts. You change nothing.
 1. `python3 scripts/sim_cli.py inspect_upload '{"upload_id": "<id>"}'`. It lists `links`, `movable_joints`,
    `end_effector`, `candidates` (tip links of the arm chain), `gripper_links`, `warnings`, and the camera files
    it found: `camera_usd_candidates`, `camera_urdf_candidates`.
-2. Check the job's camera path is in one of those two lists. If not, fail.
+2. If the job has no camera (`camera: null`), skip steps 2 and 3: report `mount_link: null` and the robot facts.
+   Otherwise check the job's camera path is in one of those two lists. If not, fail.
 3. Pick the mount link. If the job's `mount.mode` is `link`, the user already chose it: use `mount.link` after
    checking it is in `links` (fail if not) and skip the rest of this step; say it was the user's choice. Otherwise
    (`end_effector`):

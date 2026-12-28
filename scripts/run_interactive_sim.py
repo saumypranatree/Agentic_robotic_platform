@@ -205,7 +205,7 @@ def _inspect_upload(upload_id: str, urdf: str | None = None) -> dict:
         return {"error": str(exc)}
 
 
-def _build_robot(upload_id: str, key: str, display_name: str, mount_link: str, urdf: str | None = None,
+def _build_robot(upload_id: str, key: str, display_name: str, mount_link: str | None = None, urdf: str | None = None,
                  camera_usd: str | None = None, replace_gripper: bool = False,
                  xyz: str = "0 0 0", rpy: str = "0 0 0", camera_urdf: str | None = None,
                  auto_place: bool = True) -> dict:
@@ -239,10 +239,11 @@ def _import_path(path: str, kind: str, upload_id: str | None = None) -> dict:
     return out
 
 
-def _submit_job(upload_id: str, camera: str, xyz: str = "0 0 0", rpy: str = "0 0 0",
+def _submit_job(upload_id: str, camera: str | None = None, xyz: str = "0 0 0", rpy: str = "0 0 0",
                 mount_mode: str = "end_effector", mount_link: str | None = None, auto_place: bool = True) -> dict:
     """Queue the agent pipeline (a host watcher runs the orchestrator agent) for an uploaded
-    robot + camera. Everything the agents are told is validated here, not taken from the browser."""
+    robot, with an optional camera (none = the plain robot). Everything the agents are told is validated here,
+    not taken from the browser."""
     if onboarded:
         return {"error": f"'{next(iter(onboarded))}' is on the stage; the pipeline needs an empty session "
                          "(one robot per session). Use Restart simulation first."}
@@ -250,24 +251,28 @@ def _submit_job(upload_id: str, camera: str, xyz: str = "0 0 0", rpy: str = "0 0
         info = robot_build.inspect_upload(upload_id)
     except robot_build.BuildError as exc:
         return {"error": str(exc)}
-    kinds = {"usd": info["camera_usd_candidates"], "urdf": info["camera_urdf_candidates"]}
-    kind = next((k for k, files in kinds.items() if camera in files), None)
-    if kind is None:
-        return {"error": f"camera {camera!r} is not in the upload; found {kinds}"}
-    try:
-        offset = [float(v) for v in str(xyz).split()]
-        assert len(offset) == 3 and all(abs(v) <= 1.0 for v in offset)
-    except (ValueError, AssertionError):
-        return {"error": f"offset must be three numbers in metres, each within 1 m (x y z), not {xyz!r}"}
-    xyz = " ".join(f"{v:g}" for v in offset)
-    if mount_mode not in ("end_effector", "link"):
-        return {"error": f"mount_mode must be 'end_effector' or 'link', not {mount_mode!r}"}
-    if mount_mode == "link" and mount_link not in info["links"]:
-        return {"error": f"link {mount_link!r} is not in the robot URDF; links: {info['links']}"}
-    mount = {"mode": mount_mode, **({"link": mount_link} if mount_mode == "link" else {})}
+    kind, mount = None, {"mode": "end_effector"}
+    if camera:
+        kinds = {"usd": info["camera_usd_candidates"], "urdf": info["camera_urdf_candidates"]}
+        kind = next((k for k, files in kinds.items() if camera in files), None)
+        if kind is None:
+            return {"error": f"camera {camera!r} is not in the upload; found {kinds}"}
+        try:
+            offset = [float(v) for v in str(xyz).split()]
+            assert len(offset) == 3 and all(abs(v) <= 1.0 for v in offset)
+        except (ValueError, AssertionError):
+            return {"error": f"offset must be three numbers in metres, each within 1 m (x y z), not {xyz!r}"}
+        xyz = " ".join(f"{v:g}" for v in offset)
+        if mount_mode not in ("end_effector", "link"):
+            return {"error": f"mount_mode must be 'end_effector' or 'link', not {mount_mode!r}"}
+        if mount_mode == "link" and mount_link not in info["links"]:
+            return {"error": f"link {mount_link!r} is not in the robot URDF; links: {info['links']}"}
+        mount = {"mode": mount_mode, **({"link": mount_link} if mount_mode == "link" else {})}
+    else:
+        xyz, rpy = "0 0 0", "0 0 0"  # nothing to place
     key = jobs.unique_key(info["suggested_key"], set(ROBOTS))
-    job = jobs.new_job(upload_id, {"kind": kind, "path": camera}, key, info.get("robot") or key, xyz, rpy, mount=mount, auto_place=bool(auto_place))
-    return {"job_id": job["id"], "robot_key": key, "camera_kind": kind}
+    job = jobs.new_job(upload_id, {"kind": kind, "path": camera} if camera else None, key, info.get("robot") or key, xyz, rpy, mount=mount, auto_place=bool(auto_place))
+    return {"job_id": job["id"], "robot_key": key, "camera_kind": kind}  # kind None: no camera
 
 
 def _job_status(job_id: str) -> dict:

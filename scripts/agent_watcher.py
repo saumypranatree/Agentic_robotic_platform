@@ -18,6 +18,7 @@ from __future__ import annotations
 import fcntl
 import json
 import os
+import re
 import shlex
 import signal
 import subprocess
@@ -37,15 +38,32 @@ ORCHESTRATOR = "robot-orchestrator-agent"
 # They cannot write anything: the orchestrator's verdict comes back as the last line of its reply and the
 # watcher writes result.json. Everything else is denied in headless mode.
 ALLOWED_TOOLS = [
-    "Agent", "Read", "Glob", "Grep",
+    "Agent", "Skill", "Read", "Glob", "Grep",
     # the same commands whether the agent writes the path relative to the repo or absolute
     *(f"Bash(python3 {prefix}scripts/sim_cli.py *)" for prefix in ("", f"{ROOT}/")),
     *(f"Bash(python3 {prefix}skills/attach-device-to-robot/scripts/*)" for prefix in ("", f"{ROOT}/")),
-    "Bash(ls *)", "Bash(test *)",
 ]
-# Which pipeline stage a delegation to each agent belongs to (shown in the dashboard).
-STAGE_OF = {"upload-intake-agent": "intake", "camera-attach-agent": "build",
-            "live-onboard-agent": "onboard", "robot-validation-agent": "validate"}
+# The six pipeline stages in running order. The orchestrator is one agent: a stage is shown when it calls the stage's
+# skill, and counts as done only if the sim saw the stage's action (a run that skips one is not a pass).
+STAGES = ["intake", "build", "onboard", "physics", "controller", "validate"]
+SKILL_STAGE = {"attach-device-to-robot": "build", "add-robot-from-urdf": "build", "place-device-on-link": "build",
+               "robot-onboard": "onboard", "scene-build": "onboard", "physics-check": "physics",
+               "arm-control": "controller", "robot-stability": "validate"}
+ACTION_STAGE = {"inspect_upload": "intake", "build_robot": "build", "onboard_robot": "onboard",
+                "check_physics": "physics", "test_move": "controller", "check_stability": "validate"}
+_ACTION_RE = re.compile(r"sim_cli\.py\s+(\w+)")
+
+
+def sim_action(command: str) -> str | None:
+    """The sim_cli action a shell command runs, if it is one."""
+    match = _ACTION_RE.search(command or "")
+    return match.group(1) if match else None
+
+
+def stage_label(stage: str) -> str:
+    return f"Stage {STAGES.index(stage) + 1}/{len(STAGES)} ({stage})"
+
+
 POLL_S = 2.0
 _child: subprocess.Popen | None = None  # the running agent process, so stopping the watcher stops it too
 
@@ -55,10 +73,17 @@ def _short(text, n: int = 160) -> str:
     return text if len(text) <= n else text[: n - 1] + "…"
 
 
-def summarize_event(event: dict) -> tuple[list[str], str | None]:
-    """One stream-json event -> (log lines, pipeline stage if the orchestrator just delegated to one)."""
+def summarize_event(event: dict, agents: dict | None = None) -> tuple[list[str], str | None]:
+    """One stream-json event -> (log lines, the pipeline stage it belongs to, if it is a stage skill or sim action).
+
+    Every line starts with `[who]`: the agent that produced it. `agents` maps the id of each Agent tool call to the
+    sub-agent it started (filled in here as delegations go by), which is how events from inside a sub-agent are
+    attributed: they carry the id of the call that started it as parent_tool_use_id."""
+    agents = agents if agents is not None else {}
     kind = event.get("type")
-    indent = "   " if event.get("parent_tool_use_id") else ""  # events from inside a subagent
+    parent = event.get("parent_tool_use_id")
+    who = agents.get(parent, "sub-agent") if parent else ORCHESTRATOR
+    tag = f"[{who}] "
     lines: list[str] = []
     stage = None
     message = event.get("message")
@@ -68,22 +93,28 @@ def summarize_event(event: dict) -> tuple[list[str], str | None]:
     if kind == "assistant":
         for block in content:
             if block.get("type") == "text" and block.get("text", "").strip():
-                lines.append(f"{indent}{_short(block['text'])}")
+                lines.append(f"{tag}{_short(block['text'])}")
             elif block.get("type") == "tool_use":
                 name, args = block.get("name"), block.get("input") or {}
-                if name in ("Agent", "Task"):
+                if name in ("Agent", "Task"):  # not used by the orchestrator now; kept for manual nested runs
                     agent = args.get("subagent_type", "?")
-                    stage = STAGE_OF.get(agent)
-                    lines.append(f"→ delegating to {agent}: {_short(args.get('description', ''), 80)}")
+                    if block.get("id"):
+                        agents[block["id"]] = agent
+                    lines.append(f"{tag}delegating to {agent}: {_short(args.get('description', ''), 80)}")
+                elif name == "Skill":
+                    stage = SKILL_STAGE.get(args.get("skill"))
+                    lines.append(f"{tag}{stage_label(stage) + ': ' if stage else ''}skill: {args.get('skill', '?')}")
                 elif name == "Bash":
-                    lines.append(f"{indent}$ {_short(args.get('command', ''))}")
+                    command = args.get("command", "")
+                    stage = ACTION_STAGE.get(sim_action(command))
+                    lines.append(f"{tag}$ {_short(command)}")
                 else:
                     target = args.get("file_path") or args.get("pattern") or args.get("path") or ""
-                    lines.append(f"{indent}{name} {_short(target, 100)}")
+                    lines.append(f"{tag}{name} {_short(target, 100)}")
     elif kind == "user":
         for block in content:
             if block.get("type") == "tool_result" and block.get("is_error"):
-                lines.append(f"{indent}tool error: {_short(block.get('content', ''))}")
+                lines.append(f"{tag}tool error: {_short(block.get('content', ''))}")
     elif kind == "result":
         cost = event.get("total_cost_usd")
         lines.append(f"agent run finished: {event.get('subtype')}, {event.get('num_turns')} turns"
@@ -104,9 +135,16 @@ def parse_result(text: str | None) -> dict | None:
     return None
 
 
+def missing_stages(actions: set[str] | None) -> list[str]:
+    """Stages whose sim action never ran. None = not tracked (no evidence to judge by)."""
+    if actions is None:
+        return []
+    return [stage for action, stage in ACTION_STAGE.items() if action not in actions]
+
+
 def final_state(job: dict, result: dict | None, onboarded: list[str] | None, exit_code: int | None,
-                timed_out: bool) -> tuple[str, str]:
-    """(status, summary). The agent's report counts only if the sim confirms it."""
+                timed_out: bool, actions: set[str] | None = None) -> tuple[str, str]:
+    """(status, summary). The agent's report counts only if the sim confirms it, and every stage's action ran."""
     if timed_out:
         return jobs.FAILED, "the agent run timed out and was stopped"
     if result is None:
@@ -122,6 +160,9 @@ def final_state(job: dict, result: dict | None, onboarded: list[str] | None, exi
     if job["robot_key"] not in onboarded:
         return jobs.FAILED, (f"the agent reported {status} but {job['robot_key']!r} is not on the stage "
                              f"(onboarded: {onboarded})")
+    skipped = missing_stages(actions)
+    if skipped:
+        return jobs.FAILED, f"the agent reported {status} but these stages never ran: {', '.join(skipped)}"
     return status, summary
 
 
@@ -145,6 +186,8 @@ def run_job(job: dict, root: Path = jobs.JOBS_ROOT) -> None:
     _child = proc
     timed_out = threading.Event()
     final_text = None
+    agent_ids: dict = {}  # Agent tool-call id -> sub-agent name, for attributing nested events
+    actions: set[str] = set()  # sim_cli actions the agent ran: the evidence that each stage happened
 
     def stop() -> None:
         timed_out.set()
@@ -166,7 +209,13 @@ def run_job(job: dict, root: Path = jobs.JOBS_ROOT) -> None:
                 continue
             if event.get("type") == "result":
                 final_text = event.get("result")
-            lines, stage = summarize_event(event)
+            lines, stage = summarize_event(event, agent_ids)
+            message = event.get("message")
+            for block in (message.get("content") if isinstance(message, dict) and isinstance(message.get("content"), list) else []):
+                if isinstance(block, dict) and block.get("type") == "tool_use" and block.get("name") == "Bash":
+                    action = sim_action((block.get("input") or {}).get("command", ""))
+                    if action:
+                        actions.add(action)
             if stage:
                 jobs.update_job(job_id, root, stage=stage)
             for line in lines:
@@ -178,10 +227,12 @@ def run_job(job: dict, root: Path = jobs.JOBS_ROOT) -> None:
             proc.kill()
     verdict = parse_result(final_text)
     if verdict is not None:
+        verdict["actions_seen"] = sorted(actions)
         jobs.write_result(job_id, verdict, root)
     reply = sim_cli.call("list_robots", timeout=20)
     onboarded = reply.get("onboarded") if isinstance(reply.get("onboarded"), list) else None
-    status, summary = final_state(job, jobs.read_result(job_id, root), onboarded, proc.returncode, timed_out.is_set())
+    status, summary = final_state(job, jobs.read_result(job_id, root), onboarded, proc.returncode, timed_out.is_set(),
+                              actions)
     jobs.update_job(job_id, root, status=status, stage="done", summary=summary)
     jobs.log(job_id, f"Job {status}: {summary}", root)
 

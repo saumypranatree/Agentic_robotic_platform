@@ -187,13 +187,16 @@ In the dashboard, **Add robot** is a two-entry list (reBot arm, SO-101 arm). Und
 
 ```
 dashboard --job--> jobs/<id>/ --> scripts/agent_watcher.py (host) --> claude -p --agent robot-orchestrator-agent
-   robot-orchestrator-agent -> upload-intake-agent   (find the end effector, never guess)
-                            -> camera-attach-agent   (attach-device-to-robot skill -> build_robot -> final USD)
-                            -> live-onboard-agent    (onboard, joint limits, test move)
-                            -> robot-validation-agent (check_stability)
+   robot-orchestrator-agent (ONE agent; it invokes each stage's skill with the Skill tool and runs the sim_cli actions)
+     1 intake      inspect_upload               (find the end effector, never guess; no mount link needed without a camera)
+     2 build       skills attach-device-to-robot, add-robot-from-urdf, place-device-on-link -> build_robot (camera merged into the URDF, then URDF -> USD)
+     3 onboard     skills robot-onboard, scene-build -> onboard_robot (robot placed on the table)
+     4 physics     skill physics-check -> check_physics (colliders, gravity, gap to the table)
+     5 controller  skill arm-control -> get_joint_state, test_move, home
+     6 validate    skill robot-stability -> check_stability
 ```
 
-The agents reach the sim only through `python3 scripts/sim_cli.py <action> '<json>'` (plain HTTP to the bridge). The orchestrator writes `jobs/<id>/result.json`; the watcher does not take its word: a job is `ok` or `findings` only if the sim confirms the robot is on the stage. The dashboard shows the agents' log live. `agent-robo-start` starts the watcher with the sim; `agent-robo-stop` stops both. The robot appears with joint sliders, and the final USD is in `usd/robots/custom/<key>/`.
+The agents reach the sim only through `python3 scripts/sim_cli.py <action> '<json>'` (plain HTTP to the bridge). The orchestrator writes `jobs/<id>/result.json`; the watcher does not take its word: a job is `ok` or `findings` only if the sim confirms the robot is on the stage. The dashboard shows the agents' log live. `agent-robo-start` starts the watcher with the sim; `agent-robo-stop` stops both. The camera is optional: **Add robot to the simulation** works with or without one (one robot per session; use Restart simulation for a different camera). The orchestrator calls the skills through the Skill tool, and the watcher fails a job whose stage action never ran (an agent cannot skip a stage and still pass) (the repo's `skills/` is exposed to Claude Code by the `.claude/skills` symlink), and Activity lines show `Stage n/6 (name): skill: <skill>` as each skill is used. The robot appears with joint sliders, and the final USD is in `usd/robots/custom/<key>/`.
 
 What the pipeline checks, beyond "it loaded": the end effector is found from the URDF (a 6-axis wrist is not mistaken for a gripper); a camera asset authored far from its own origin is re-centred on the mount frame and given a box collider; `test_move` nudges every joint 0.3 rad and tries the opposite way when one is blocked (an arm pressing on its table is not a drive fault); the physics audit measures, per joint, the gap between a link's geometry and its parent's (a payload floating away from its mount is flagged with the offset that would close it) next to its gravity, rigid-body, collider and drive checks; the stability audit counts a joint as not tracking only if it fails both directions.
 

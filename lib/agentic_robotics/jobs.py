@@ -46,12 +46,12 @@ def _write_json(path: Path, data: dict) -> None:
     os.replace(tmp, path)
 
 
-def new_job(upload_id: str, camera: dict, robot_key: str, display_name: str,
+def new_job(upload_id: str, camera: dict | None, robot_key: str, display_name: str,
             xyz: str = "0 0 0", rpy: str = "0 0 0", root: Path = JOBS_ROOT, mount: dict | None = None, auto_place: bool = True) -> dict:
-    """camera = {"kind": "usd" | "urdf", "path": "<relative path in the upload>"}
+    """camera = {"kind": "usd" | "urdf", "path": "<relative path in the upload>"}, or None for a robot without a camera
     mount = {"mode": "end_effector"} (the agents find the arm's tip) or {"mode": "link", "link": "<name>"}
     (the user chose the link the camera is clamped to)."""
-    if camera.get("kind") not in ("usd", "urdf") or not camera.get("path"):
+    if camera is not None and (camera.get("kind") not in ("usd", "urdf") or not camera.get("path")):
         raise JobError("camera needs a kind ('usd' or 'urdf') and a path")
     root.mkdir(exist_ok=True)
     _open(root)

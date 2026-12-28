@@ -26,7 +26,26 @@ function logLine(status: string, text: string, time: string = nowTime()): void {
   const t = document.createElement('span');
   t.className = 'time';
   t.textContent = time;
-  li.append(t, text);
+  li.appendChild(t);
+  const tagged = status === 'agent' ? /^\[([^\]]+)\] (.*)$/s.exec(text) : null;
+  if (tagged) {
+    const who = document.createElement('span');
+    who.className = 'who' + (tagged[1] === 'robot-orchestrator-agent' ? ' orchestrator' : '');
+    who.textContent = tagged[1].replace(/-agent$/, '');
+    li.appendChild(who);
+    const skill = /^(?:Stage \d+\/\d+ \(\w+\): )?skill: (.*)$/.exec(tagged[2]);
+    if (skill) {
+      const name = document.createElement('span');
+      name.className = 'skill';
+      const stageText = /^(Stage \d+\/\d+ \(\w+\)): /.exec(tagged[2]);
+      name.textContent = `${stageText ? stageText[1] + ' · ' : ''}skill: ${skill[1]}`;
+      li.appendChild(name);
+    } else {
+      li.append(tagged[2]);
+    }
+  } else {
+    li.append(text);
+  }
   addEntry(li);
 }
 
@@ -288,6 +307,7 @@ const uploadStatusEl = document.getElementById('upload-status')!;
 let uploadId: string | undefined;
 let stagedCamera: { path: string; kind: string } | undefined;
 const mountOptionsEl = document.getElementById('mount-options')!;
+const simStepEl = document.getElementById('sim-step')!;
 const mountLinkEl = document.getElementById('mount-link') as HTMLSelectElement;
 const mountModeEls = Array.from(document.querySelectorAll<HTMLInputElement>('input[name=mount]'));
 let jobRunning = false;
@@ -301,7 +321,7 @@ function syncRobotPathButton(): void {
 }
 
 function setUploadInputs(enabled: boolean): void {
-  for (const id of ['add-camera', 'mount-xyz', 'auto-place', 'robot-folder', 'camera-usd', 'camera-urdf', 'robot-path', 'robot-path-go', 'camera-path', 'camera-path-go']) {
+  for (const id of ['add-to-sim', 'mount-xyz', 'auto-place', 'robot-folder', 'camera-usd', 'camera-urdf', 'robot-path', 'robot-path-go', 'camera-path', 'camera-path-go']) {
     (document.getElementById(id) as HTMLInputElement | HTMLButtonElement).disabled = !enabled;
   }
   if (enabled) syncRobotPathButton();
@@ -338,11 +358,12 @@ async function afterRobotUploaded(id: string): Promise<void> {
   uploadId = id;
   stagedCamera = undefined;
   mountOptionsEl.hidden = true;
+  simStepEl.hidden = false;
   mountLinkEl.replaceChildren(...(info.links as string[]).map((l) => new Option(l, l, false, l === info.end_effector)));
   uploadStatusEl.textContent = [
     `${info.robot}: ${info.movable_joints.length} movable joints.`,
     info.end_effector ? `End effector: ${info.end_effector}.` : 'End effector unclear: the agents will say what they need.',
-    'Now give the camera (step 2).',
+    'Add the robot to the simulation now, or give a camera first (optional): it is merged into the robot first.',
     ...(info.warnings as string[]),
   ].join('\n');
   cameraUsdEl.value = '';
@@ -354,6 +375,7 @@ async function uploadRobot(): Promise<void> {
   const folder = Array.from(robotFolderEl.files ?? []);
   if (!folder.length || jobRunning) return;
   cameraStepEl.hidden = true;
+  simStepEl.hidden = true;
   setBusy(true);
   try {
     const id = `u${Date.now().toString(36)}`;
@@ -374,28 +396,35 @@ async function uploadRobot(): Promise<void> {
 function stageCamera(cameraPath: string, kind: string): void {
   stagedCamera = { path: cameraPath, kind };
   mountOptionsEl.hidden = false;
-  uploadStatusEl.textContent = `Camera ready (${cameraPath.replace(/^camera\//, '')}). Choose where it goes, then press "Add the camera to the robot".`;
+  uploadStatusEl.textContent = `Camera ready (${cameraPath.replace(/^camera\//, '')}). Choose where it goes, then press "Add robot to the simulation".`;
 }
 
-async function addCamera(): Promise<void> {
-  if (!stagedCamera || !uploadId || jobRunning) return;
+async function addToSim(): Promise<void> {
+  if (!uploadId || jobRunning) return;
   const mode = mountModeEls.find((el) => el.checked)?.value ?? 'end_effector';
   setBusy(true);
   try {
     const job = await call('submit_job', {
       upload_id: uploadId,
-      camera: stagedCamera.path,
-      xyz: (document.getElementById('mount-xyz') as HTMLInputElement).value,
-      auto_place: (document.getElementById('auto-place') as HTMLInputElement).checked,
-      mount_mode: mode,
-      ...(mode === 'link' ? { mount_link: mountLinkEl.value } : {}),
+      ...(stagedCamera
+        ? {
+            camera: stagedCamera.path,
+            xyz: (document.getElementById('mount-xyz') as HTMLInputElement).value,
+            auto_place: (document.getElementById('auto-place') as HTMLInputElement).checked,
+            mount_mode: mode,
+            ...(mode === 'link' ? { mount_link: mountLinkEl.value } : {}),
+          }
+        : {}),
     });
     if (job.error) {
       uploadStatusEl.textContent = job.error;
       return;
     }
     mountOptionsEl.hidden = true;
-    uploadStatusEl.textContent = `Agents started for ${job.robot_key}: camera (${stagedCamera.kind}) ${mode === 'link' ? `on ${mountLinkEl.value}` : 'on the end effector'}.`;
+    simStepEl.hidden = true;
+    uploadStatusEl.textContent = stagedCamera
+      ? `Agents started for ${job.robot_key}: camera (${stagedCamera.kind}) ${mode === 'link' ? `on ${mountLinkEl.value}` : 'on the end effector'}.`
+      : `Agents started for ${job.robot_key} (no camera).`;
     followJob(job.job_id);
   } catch (err) {
     uploadStatusEl.textContent = `Could not start the agents: ${err}`;
@@ -506,6 +535,7 @@ function pathButton(inputEl: HTMLInputElement, go: (path: string) => Promise<voi
 
 pathButton(document.getElementById('robot-path') as HTMLInputElement, async (path) => {
   cameraStepEl.hidden = true;
+  simStepEl.hidden = true;
   uploadStatusEl.textContent = 'Reading the folder...';
   const got = await call('import_path', { path, kind: 'robot' });
   if (got.error) {
@@ -526,5 +556,5 @@ pathButton(document.getElementById('camera-path') as HTMLInputElement, async (pa
   stageCamera(got.camera, extOf(got.camera) === '.urdf' ? 'urdf' : 'usd');
 });
 
-document.getElementById('add-camera')!.onclick = addCamera;
+document.getElementById('add-to-sim')!.onclick = addToSim;
 for (const el of mountModeEls) el.onchange = () => (mountLinkEl.disabled = mountModeEls.find((r) => r.checked)?.value !== 'link');

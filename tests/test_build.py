@@ -76,6 +76,11 @@ def camera_urdf_tests():
     p2 = B.prepare_variant(**{**kw, "key": "piper_rs2", "replace_gripper": True})
     assert p2["spec"].num_dof == 6 and not ({"link7", "link8"} & links_of(p2["variant_urdf"]))
     fails(lambda: B.prepare_variant(**{**kw, "camera_urdf": "camera/none.urdf"}), "not in the upload")
+    # no camera: the mount link is not needed, and a camera without one is refused
+    plain = {k: v for k, v in kw.items() if k not in ("mount_link", "camera_urdf", "xyz")}
+    p3 = B.prepare_variant(**{**plain, "key": "piper_plain"})
+    assert p3["camera_kind"] is None and p3["spec"].num_dof == 8, p3["camera_kind"]
+    fails(lambda: B.prepare_variant(**{k: v for k, v in kw.items() if k != "mount_link"}), "needs a mount link")
     fails(lambda: B.prepare_variant(**{**kw, "camera_usd": "camera/x.usd"}), "not both")
     shutil.rmtree(ur); shutil.rmtree(cd)
 

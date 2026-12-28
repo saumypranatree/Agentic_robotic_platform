@@ -94,7 +94,7 @@ def prepare_variant(
     upload_id: str,
     key: str,
     display_name: str,
-    mount_link: str,
+    mount_link: str | None = None,
     urdf: str | None = None,
     camera_usd: str | None = None,
     replace_gripper: bool = False,
@@ -112,7 +112,10 @@ def prepare_variant(
         raise BuildError(f"'{key}' is a built-in robot; choose another key")
     info = inspect_upload(upload_id, urdf, upload_root)
     urdf = info["urdf"]
-    if mount_link not in info["links"]:
+    has_camera = bool(camera_usd or camera_urdf)
+    if has_camera and not mount_link:
+        raise BuildError(f"a camera needs a mount link; links: {info['links']}")
+    if mount_link and mount_link not in info["links"]:
         raise BuildError(f"mount link '{mount_link}' is not in the URDF; links: {info['links']}")
     if camera_usd and camera_urdf:
         raise BuildError("give the camera as a USD file or a URDF, not both")

@@ -45,6 +45,8 @@ def test_queue():
     (root / a["id"] / "result.json").write_text('["list"]')
     assert J.read_result(a["id"], root) is None
     raises(lambda: J.new_job("u1", {"kind": "stl", "path": "x"}, "k", "K", root=root), "camera needs")
+    nocam = J.new_job("u1", None, "plain", "Plain", root=root)  # a robot without a camera
+    assert J.read_job(nocam["id"], root)["camera"] is None and J.claim_next(root)["robot_key"] == "plain"
     assert J.read_job(a["id"], root)["mount"] == {"mode": "end_effector"}  # the default
     assert J.read_job(a["id"], root)["auto_place"] is True and J.new_job("u1", CAM, "k9", "K", root=root, auto_place=False)["auto_place"] is False
     assert J.claim_next(root)["robot_key"] == "k9"  # queued after b, ahead of c below
@@ -70,17 +72,39 @@ def test_stale_jobs_fail_on_watcher_start():
 
 
 def test_event_summaries():
+    ids = {}
+    # one agent: a stage skill names its stage, a sim action tags the stage too
     lines, stage = W.summarize_event({"type": "assistant", "message": {"content": [
-        {"type": "tool_use", "name": "Agent", "input": {"subagent_type": "camera-attach-agent", "description": "build"}}]}})
-    assert stage == "build" and "camera-attach-agent" in lines[0], (lines, stage)
-    lines, stage = W.summarize_event({"type": "assistant", "parent_tool_use_id": "x", "message": {"content": [
-        {"type": "tool_use", "name": "Bash", "input": {"command": "python3 scripts/sim_cli.py list_robots"}}]}})
-    assert lines == ["   $ python3 scripts/sim_cli.py list_robots"] and stage is None, lines
-    lines, _ = W.summarize_event({"type": "user", "message": {"content": [
-        {"type": "tool_result", "is_error": True, "content": "denied"}, {"type": "tool_result", "content": "fine"}]}})
-    assert lines == ["tool error: denied"], lines
+        {"type": "tool_use", "name": "Skill", "input": {"skill": "physics-check"}}]}}, ids)
+    assert stage == "physics" and lines == ["[robot-orchestrator-agent] Stage 4/6 (physics): skill: physics-check"], (lines, stage)
+    lines, stage = W.summarize_event({"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "name": "Bash", "input": {"command": "python3 scripts/sim_cli.py check_physics '{\"robot\": \"a\"}'"}}]}}, ids)
+    assert stage == "physics" and lines[0].startswith("[robot-orchestrator-agent] $ python3 scripts/sim_cli.py check_physics"), lines
+    lines, stage = W.summarize_event({"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "name": "Skill", "input": {"skill": "something-else"}}]}}, ids)
+    assert stage is None and lines == ["[robot-orchestrator-agent] skill: something-else"], lines
+    assert W.sim_action("python3 scripts/sim_cli.py --help") is None and W.sim_action("cat x") is None
+    assert W.missing_stages({"inspect_upload", "build_robot"}) == ["onboard", "physics", "controller", "validate"]
+    assert W.missing_stages(None) == [] and W.missing_stages(set(W.ACTION_STAGE)) == []
+    # a nested sub-agent (manual use) is still attributed through parent_tool_use_id
+    W.summarize_event({"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "id": "tu1", "name": "Agent", "input": {"subagent_type": "physics-check-agent", "description": "audit"}}]}}, ids)
+    assert ids == {"tu1": "physics-check-agent"}
+    lines, stage = W.summarize_event({"type": "assistant", "parent_tool_use_id": "tu1", "message": {"content": [
+        {"type": "tool_use", "name": "Skill", "input": {"skill": "physics-check"}}]}}, ids)
+    assert lines == ["[physics-check-agent] Stage 4/6 (physics): skill: physics-check"], lines
+    lines, _ = W.summarize_event({"type": "assistant", "parent_tool_use_id": "unknown", "message": {"content": [
+        {"type": "text", "text": "hello"}]}}, ids)
+    assert lines == ["[sub-agent] hello"], lines
+    lines, _ = W.summarize_event({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Read",
+                                  "input": {"file_path": "/x/job.json"}}]}})
+    assert lines == ["[robot-orchestrator-agent] Read /x/job.json"], lines
+    lines, _ = W.summarize_event({"type": "user", "parent_tool_use_id": "tu1", "message": {"content": [
+        {"type": "tool_result", "is_error": True, "content": "denied"}, {"type": "tool_result", "content": "fine"}]}}, ids)
+    assert lines == ["[physics-check-agent] tool error: denied"], lines
     lines, _ = W.summarize_event({"type": "result", "subtype": "success", "num_turns": 7, "total_cost_usd": 1.234})
     assert "success" in lines[0] and "$1.23" in lines[0], lines
+    assert len(W.STAGES) == 6 and set(W.ACTION_STAGE.values()) == set(W.STAGES) == set(W.SKILL_STAGE.values()) | {"intake"}
     # shapes seen in real streams: string content, string blocks, a non-dict message, block lists with junk
     for odd in ({"type": "user", "message": {"content": ["plain string", {"type": "tool_result", "content": "x"}]}},
                 {"type": "user", "message": "just text"}, {"type": "assistant", "message": {"content": [None, 3, "s"]}},
@@ -121,6 +145,7 @@ def test_command_is_locked_down():
     assert "--dangerously-skip-permissions" not in cmd and "bypassPermissions" not in cmd
     allowed = cmd[cmd.index("--allowedTools") + 1:]
     assert allowed == W.ALLOWED_TOOLS, allowed
+    assert "Skill" in allowed and "Agent" in allowed
     assert "Bash" not in allowed and not any(a.startswith(("Write", "Edit")) for a in allowed), allowed  # read-only agents
     assert cmd[cmd.index("--max-budget-usd") + 1] == "3"
 
@@ -132,13 +157,18 @@ job = prompt.split("job ")[1].split(".")[0]
 mode = os.environ["FAKE_MODE"]
 def emit(e): print(json.dumps(e), flush=True)
 emit({"type": "system", "subtype": "init"})
-emit({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Agent",
-      "input": {"subagent_type": "upload-intake-agent", "description": "intake"}}]}})
+emit({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Skill", "input": {"skill": "robot-onboard"}}]}})
+acts = ["inspect_upload", "build_robot", "onboard_robot", "check_physics", "test_move", "check_stability"]
+if mode == "skip":
+    acts.remove("check_physics")
+for a in acts:
+    emit({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash",
+          "input": {"command": "python3 scripts/sim_cli.py " + a + " '{}'"}}]}})
 if mode == "hang":
     import time; time.sleep(60)
 reply = ""
 if mode != "crash":
-    status = {"ok": "ok", "lie": "ok", "fail": "failed"}[mode]
+    status = {"ok": "ok", "lie": "ok", "skip": "ok", "fail": "failed"}[mode]
     body = {"status": status, "robot_key": "arm_a", "summary": "done" if status == "ok" else "mesh missing"}
     if status == "failed":
         body["failed_stage"] = "build"
@@ -168,9 +198,12 @@ def test_run_job_end_to_end_with_fake_claude():
     job, log = run_with("ok", ["arm_a"])
     assert job["status"] == "ok" and job["summary"] == "done" and job["stage"] == "done", job
     text = "\n".join(log)
-    assert "delegating to upload-intake-agent" in text and "plain CLI line" in text and "agent run finished" in text, text
+    assert "[robot-orchestrator-agent] Stage 3/6 (onboard): skill: robot-onboard" in text and "$ python3 scripts/sim_cli.py check_physics" in text and "plain CLI line" in text and "agent run finished" in text, text
     job, _ = run_with("lie", [])  # result.json says ok, the sim has no robot
     assert job["status"] == "failed" and "not on the stage" in job["summary"], job
+    job, _ = run_with("skip", ["arm_a"])  # the agent never ran the physics check but says ok
+    assert job["status"] == "failed" and "never ran: physics" in job["summary"], job
+    assert "check_physics" not in J.read_result(job["id"], Path(os.environ["JOBS_DIR"]))["actions_seen"]
     job, _ = run_with("fail", [])
     assert job["status"] == "failed" and "failed at build" in job["summary"] and "mesh missing" in job["summary"], job
     job, _ = run_with("crash", ["arm_a"])
