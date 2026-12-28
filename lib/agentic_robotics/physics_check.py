@@ -138,7 +138,7 @@ def _joint_info(root, UsdPhysics, Usd, issues):
         issues.append(f"{len(arti_roots)} articulation roots under the robot (expected 1): {arti_roots}")
 
     anchored = []
-    driven, undriven = [], []
+    driven, undriven, mimic = [], [], []
     for prim in Usd.PrimRange(root, Usd.TraverseInstanceProxies()):
         if not prim.IsA(UsdPhysics.Joint):
             continue
@@ -151,6 +151,11 @@ def _joint_info(root, UsdPhysics, Usd, issues):
             drive = UsdPhysics.DriveAPI.Get(prim, axis)
             stiffness = drive.GetStiffnessAttr().Get() if drive else None
             (driven if drive and stiffness else undriven).append(str(prim.GetPath()))
+            applied = [str(a) for a in prim.GetAppliedSchemas()]
+            if any("Mimic" in a for a in applied) or any("mimic" in a.GetName().lower() for a in prim.GetAttributes() if a.HasAuthoredValue()):
+                mimic.append({"joint": str(prim.GetPath()), "schemas": applied,
+                              "attrs": {a.GetName(): str(a.Get()) for a in prim.GetAttributes() if "mimic" in a.GetName().lower()
+                                        or "limit" in a.GetName().lower() or "drive" in a.GetName().lower()}})
     if not anchored:
         issues.append("robot is not anchored to the world (no joint with an empty body): it will fall and tumble")
     if undriven:
@@ -160,6 +165,7 @@ def _joint_info(root, UsdPhysics, Usd, issues):
         "world_anchor_joints": anchored,
         "driven_joint_count": len(driven),
         "undriven_joint_count": len(undriven),
+        "mimic_joints": mimic,
     }
 
 

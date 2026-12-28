@@ -221,6 +221,8 @@ def import_and_attach(prepared: dict) -> dict:
         raise BuildError(f"USD has {len(joints)} movable joints but the URDF spec has {spec.num_dof}; "
                          "the import changed the robot, so it was not registered")
 
+    _fix_mimic_joints(stage, spec, report)
+
     if prepared["camera_link"]:
         link = next((p for p in stage.Traverse() if p.GetName() == prepared["camera_link"]), None)
         if link is None:
@@ -281,6 +283,45 @@ def import_and_attach(prepared: dict) -> dict:
 # A camera asset whose geometry sits farther than this from its own origin (in camera sizes) was authored at
 # some place in a scene, not at its mounting point: attaching its origin would leave it floating.
 FAR_FROM_ORIGIN_SIZES = 3.0
+
+
+def _fix_mimic_joints(stage, spec: RobotSpec, report: dict) -> None:
+    """Make URDF mimic joints the independent driven joints the rest of the platform assumes.
+
+    The importer turns <mimic> into a PhysxMimicJointAPI on the follower, with the wrong axis for a prismatic
+    joint, the wrong gearing, limits of +-inf and no drive: the follower slides off to metres and the physics
+    diverges (NaN). Here the mimic is removed, the URDF limits are restored and a drive is authored, so both
+    gripper fingers are ordinary DOFs with their own slider and limits.
+    """
+    import math
+
+    from pxr import PhysxSchema, UsdPhysics
+
+    by_name = {j.name: j for j in spec.joints}
+    fixed = []
+    for prim in stage.Traverse():
+        mimics = [a.split(":", 1)[1] for a in prim.GetAppliedSchemas() if a.startswith("PhysxMimicJointAPI:")]
+        if not mimics or prim.GetName() not in by_name:
+            continue
+        joint = by_name[prim.GetName()]
+        for instance in mimics:
+            prim.RemoveAPI(PhysxSchema.PhysxMimicJointAPI, instance)
+        prismatic = prim.IsA(UsdPhysics.PrismaticJoint)
+        scale = 1.0 if prismatic else 180.0 / math.pi  # USD revolute limits and drive gains are per degree
+        api = UsdPhysics.PrismaticJoint(prim) if prismatic else UsdPhysics.RevoluteJoint(prim)
+        api.CreateLowerLimitAttr().Set(joint.lower * scale)
+        api.CreateUpperLimitAttr().Set(joint.upper * scale)
+        drive = UsdPhysics.DriveAPI.Apply(prim, "linear" if prismatic else "angular")
+        drive.CreateTypeAttr("force")
+        drive.CreateStiffnessAttr().Set(joint.effort * 150.0 / scale)  # same gains as onboarding, in USD units
+        drive.CreateDampingAttr().Set(joint.effort * 15.0 / scale)
+        fixed.append(joint.name)
+    if fixed:
+        stage.GetRootLayer().Save()
+        report["warnings"].append(
+            f"mimic joint(s) {fixed}: the importer's mimic constraint (wrong axis, no limits, no drive) was removed; "
+            "they are independent joints with their URDF limits and a drive")
+        step(f"Mimic joints made independent: {fixed}")
 
 
 def _centre_if_far_from_origin(stage, link, child, report: dict) -> None:

@@ -47,6 +47,21 @@ def _summarize(action: str, result) -> str:
     return "; ".join(parts)
 
 
+def json_safe(value):
+    """Replace NaN and +-inf with None, recursively.
+
+    A diverged simulation produces NaN, which Python's json.dumps writes as the bare token NaN: not valid JSON,
+    so a browser's JSON.parse (and any strict client) fails on the whole reply and hides what went wrong.
+    """
+    if isinstance(value, float):
+        return value if value - value == 0 else None  # nan and inf both fail this
+    if isinstance(value, dict):
+        return {k: json_safe(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [json_safe(v) for v in value]
+    return value
+
+
 class BridgeServer:
     def __init__(self, host: str = "127.0.0.1", port: int = 8765, static_dir: str | None = None):
         static_root = Path(static_dir).resolve() if static_dir else None
@@ -117,7 +132,7 @@ class BridgeServer:
                 self._send(200, target.read_bytes(), ctype)
 
             def _respond(self, status: int, payload: dict) -> None:
-                self._send(status, json.dumps(payload).encode(), "application/json")
+                self._send(status, json.dumps(json_safe(payload), allow_nan=False).encode(), "application/json")
 
             def _send(self, status: int, data: bytes, ctype: str) -> None:
                 self.send_response(status)

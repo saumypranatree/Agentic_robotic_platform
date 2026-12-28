@@ -54,6 +54,7 @@ let busy = false;
 function setBusy(value: boolean): void {
   busy = value;
   document.querySelectorAll('aside button, aside input, aside select').forEach((b) => ((b as HTMLButtonElement).disabled = value));
+  if (!value) syncRobotPathButton(); // "Add robot" stays idle until a path is pasted
 }
 
 async function call(action: string, args: Record<string, unknown> = {}): Promise<any> {
@@ -257,10 +258,16 @@ let jobRunning = false;
 const extOf = (name: string): string => name.slice(name.lastIndexOf('.')).toLowerCase();
 const pathOf = (f: File): string => f.webkitRelativePath || f.name;
 
+function syncRobotPathButton(): void {
+  const el = document.getElementById('robot-path') as HTMLInputElement;
+  (document.getElementById('robot-path-go') as HTMLButtonElement).disabled = !el.value.trim() || jobRunning;
+}
+
 function setUploadInputs(enabled: boolean): void {
   for (const id of ['add-camera', 'mount-xyz', 'robot-folder', 'camera-usd', 'camera-urdf', 'robot-path', 'robot-path-go', 'camera-path', 'camera-path-go']) {
     (document.getElementById(id) as HTMLInputElement | HTMLButtonElement).disabled = !enabled;
   }
+  if (enabled) syncRobotPathButton();
 }
 
 async function sendFile(id: string, path: string, file: File): Promise<string | undefined> {
@@ -420,7 +427,7 @@ function followJob(jobId: string): void {
       window.clearInterval(timer);
       jobRunning = false;
       setUploadInputs(true);
-      uploadStatusEl.textContent = `Lost the job (${err}). The sim may have restarted.`;
+      uploadStatusEl.textContent = `Could not read the job status: ${err}. If the sim stopped, check "docker logs" and jobs/${jobId}/agent.log.`;
     }
   }, 1500);
 }
@@ -446,6 +453,12 @@ function pathButton(inputEl: HTMLInputElement, go: (path: string) => Promise<voi
     }
   };
   button.onclick = submit;
+  // The button reads "Add robot" for the robot path and stays idle until something is pasted.
+  if (inputEl.id === 'robot-path') {
+    const sync = () => (button.disabled = !inputEl.value.trim() || jobRunning);
+    inputEl.oninput = sync;
+    sync();
+  }
   inputEl.onkeydown = (e) => { if (e.key === 'Enter') submit(); };
 }
 
