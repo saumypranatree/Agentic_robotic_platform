@@ -184,3 +184,14 @@ Add a `RobotSpec` to `lib/agentic_robotics/robot_registry.py` (joint names, limi
 ## Upload a robot and a camera
 
 The dashboard's **Upload a robot** section takes a robot folder (URDF + meshes) and an optional camera USD, shows the detected end-effector link for you to confirm, and builds a final USD with the camera attached (`usd/robots/custom/<name>/`). The new robot then appears in the Add robot list and works with the controller, the joint sliders and the validation checks. The same steps are MCP tools (`upload_robot_folder`, `inspect_upload`, `build_robot`); see `skills/add-robot-from-urdf/SKILL.md` for what is supported and the known limits. `scripts/build_robot_demo.py` runs the whole thing headless for testing. `python3 tests/test_upload.py` and `tests/test_build.py` need no Isaac Sim.
+
+## Running the whole pipeline as a script
+
+`scripts/robot_lifecycle.py` runs the upload-to-validated-robot flow against the running sim with no model and no Claude: `preflight → upload → inspect → build → onboard → joints → move → stability`. Each stage has an explicit pass check and the first failure stops the run. Plain standard library, so it runs on the host:
+
+```
+python3 scripts/robot_lifecycle.py --robot-dir urdf/agilex-piper-urdf/agilex-piper \
+    --camera-usd /path/camera.usd --key my_robot [--mount-link link6] [--replace-gripper] [--restart]
+```
+
+The report goes to `runs/lifecycle_<key>.json`. Status is `ok` (all stages passed, stability clean), `findings` (all stages passed, the stability audit listed issues; they are reported, not hidden) or `failed` (`failed_stage` and the stage's `error` say where). The sim holds one robot per session: if one is already onboarded, pass `--restart` (about a minute) or the run stops at preflight. `python3 tests/test_lifecycle.py` tests it against a fake bridge and needs no Isaac Sim.
