@@ -7,7 +7,18 @@ const jointPanelEl = document.getElementById('joint-panel')!;
 const controlButtonsEl = document.getElementById('control-buttons')!;
 
 const stepsEl = document.getElementById('steps')!;
+const achievedEl = document.getElementById('achieved')!;
 let lastStepId = 0;
+
+function stepItem(status: string, time: string, text: string): HTMLLIElement {
+  const li = document.createElement('li');
+  li.className = status;
+  const t = document.createElement('span');
+  t.className = 'time';
+  t.textContent = time;
+  li.append(t, text);
+  return li;
+}
 
 // Show what the session is doing, step by step -- for actions started here
 // and for actions started by an agent over MCP (both go through the bridge).
@@ -15,15 +26,19 @@ async function pollSteps(): Promise<void> {
   try {
     const { steps } = await (await fetch(`/steps?since=${lastStepId}`)).json();
     if (!steps.length) return;
-    if (lastStepId === 0) stepsEl.replaceChildren();
+    if (lastStepId === 0) {
+      stepsEl.replaceChildren();
+      achievedEl.replaceChildren();
+    }
     for (const s of steps) {
-      const li = document.createElement('li');
-      li.className = s.status;
+      const time = new Date(s.t * 1000).toLocaleTimeString([], { hour12: false });
       const mark = { start: '\u25B6 ', ok: '\u2714 ', error: '\u2716 ', info: '' }[s.status as string] ?? '';
-      li.textContent = mark + s.message;
-      stepsEl.appendChild(li);
+      stepsEl.appendChild(stepItem(s.status, time, mark + s.message));
+      // Only the bridge logs ok/error, once per finished action: that is what the agent has achieved.
+      if (s.status === 'ok' || s.status === 'error') achievedEl.appendChild(stepItem(s.status, time, mark + s.message));
       lastStepId = s.id;
     }
+    achievedEl.scrollTop = achievedEl.scrollHeight;
     stepsEl.scrollTop = stepsEl.scrollHeight;
   } catch {
     // bridge restarting -- ids start over on the next session
@@ -79,7 +94,7 @@ async function testMove(robot: string): Promise<void> {
   await run(`Test move ${robot}`, 'move_to', { robot, joint_positions: target });
 }
 
-const ROBOT_LABELS: Record<string, string> = { so101: 'SO-101', rebot_rs: 'reBot RS', rebot_rs_new: 'reBot RS (new USD)' };
+const ROBOT_LABELS: Record<string, string> = { so101: 'SO-101', rebot_rs: 'reBot arm with camera', rebot_rs_new: 'reBot arm' };
 
 // One slider per joint, limited to the joint's range. Releasing a slider
 // moves the arm to the pose shown by all the sliders.

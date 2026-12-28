@@ -94,7 +94,7 @@ compile inside the fresh container). It's ready when the log prints
 **http://localhost:8765**
 
 The dashboard shows the live Isaac Sim viewport (WebRTC stream) with
-buttons to pick the SO-101, the reBot RS arm, or the reBot RS (new USD) from `usd/robots/rebot_rs_new/` (6 arm joints + 2 gripper joints), home/move it, drop a cube
+buttons to pick the SO-101, the reBot arm with camera, or the reBot arm (plain, no camera) from `usd/robots/rebot_rs_new/` (6 arm joints + 2 gripper joints), home/move it, drop a cube
 on the table, and see the scene's top-level prims. The arm is always
 mounted on a table (created automatically). One robot per session: once you
 pick an arm, the other is locked out until you click **Restart simulation**,

@@ -22,6 +22,30 @@ from urllib.parse import parse_qs, urlparse
 from agentic_robotics.steplog import since, step
 
 
+def _summarize(action: str, result) -> str:
+    """One line on what a finished action achieved, for the dashboard's step log."""
+    if not isinstance(result, dict):
+        return ""
+    parts = []
+    if "num_dof" in result:
+        parts.append(f"{result['num_dof']} joints, drives configured: {result.get('drives_configured')}")
+    if "max_error" in result:
+        parts.append(f"max joint error {result['max_error']:.4f}")
+        sat = result.get("effort_saturated") or []
+        names = result.get("joint_names") or []
+        hit = [names[i] if i < len(names) else str(i) for i, v in enumerate(sat) if v]
+        parts.append("saturated: " + (", ".join(hit) if hit else "none"))
+    if "ok" in result and "causes" in result:
+        parts.append("no issues" if result["ok"] else f"{len(result.get('issues', []))} issue(s): {', '.join(result['causes'])}")
+    elif "ok" in result:
+        parts.append("passed" if result["ok"] else f"{len(result.get('issues', []))} issue(s)")
+    if "positions" in result and "max_error" not in result:
+        parts.append(f"{len(result['positions'])} joint positions read")
+    if action == "get_scene_state" and "prims" in result:
+        parts.append(f"{len(result['prims'])} top-level prims")
+    return "; ".join(parts)
+
+
 class BridgeServer:
     def __init__(self, host: str = "127.0.0.1", port: int = 8765, static_dir: str | None = None):
         static_root = Path(static_dir).resolve() if static_dir else None
@@ -118,5 +142,6 @@ class BridgeServer:
             if isinstance(result, dict) and isinstance(result.get("error"), str):
                 step(f"{action} failed: {result['error']}", "error")
             else:
-                step(f"{action} done", "ok")
+                detail = _summarize(action, result)
+                step(f"{action} done" + (f": {detail}" if detail else ""), "ok")
         return result

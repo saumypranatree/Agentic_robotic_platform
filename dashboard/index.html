@@ -21,6 +21,12 @@
     #steps .start { color: #8ab4f8; font-weight: bold; }
     #steps .ok { color: #81c995; }
     #steps .error { color: #f28b82; }
+    #achieved { margin: 0; padding: 8px; background: #111; font-size: 12px; max-height: 20vh; overflow-y: auto; list-style: none; }
+    #achieved li { padding: 2px 0; }
+    #achieved .ok { color: #81c995; }
+    #achieved .error { color: #f28b82; }
+    #achieved .info { color: #c8cacd; }
+    .time { color: #6b7075; margin-right: 6px; font-variant-numeric: tabular-nums; }
     #steps .info { color: #c8cacd; padding-left: 14px; }
     details summary { cursor: pointer; font-size: 12px; color: #9aa0a6; }
     pre { margin: 0; padding: 8px; background: #111; font-size: 11px; white-space: pre-wrap; word-break: break-word; max-height: 40vh; overflow-y: auto; }
@@ -45,6 +51,8 @@
     <h3>Session</h3>
     <button id="restart" style="background:#b3402f">Restart simulation</button>
     <button id="exit" style="background:#b3402f">Exit simulation</button>
+    <h3>Achieved so far</h3>
+    <ul id="achieved"><li class="info">Nothing yet.</li></ul>
     <h3>Agent steps</h3>
     <ol id="steps"><li class="info">Waiting for an action...</li></ol>
     <details>
