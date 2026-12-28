@@ -10,17 +10,18 @@ Isaac Sim process. Skill background: `skills/robot-onboard/SKILL.md` (what onboa
 1. `python3 scripts/sim_cli.py onboard_robot '{"robot": "<key>"}'`. Check `num_dof` equals the expected joint count,
    `dof_match_expected` is true and `drives_configured` is true.
 2. `get_joint_state '{"robot": "<key>"}'`: gives `positions`, `lower`, `upper`, `units` (rad or m per joint).
-3. Test move: for every joint, target = current position + 10% of (upper - lower), clipped inside
-   [lower, upper]. `move_to '{"robot": "<key>", "joint_positions": [...], "duration_s": 1.0}'`.
-   `error` in the reply is a per-joint list; `max_error` is the number to judge. Pass if `max_error` < 0.1.
-4. `home '{"robot": "<key>"}'` to return.
+3. `test_move '{"robot": "<key>"}'`: the platform's own fair test (nudges every radian joint 0.3 rad, one way and, if a
+   joint is blocked, the other, then goes home). Do NOT compute targets yourself: a big move can press the arm
+   into its table and look like a drive fault. The reply has `ok`, `direction`, `max_error`, `blocked` (joints that
+   could not follow in the first direction, often a table contact) and `tries`. Pass if `ok` is true.
+   Report `blocked` joints as a finding, not a failure.
 
 A robot that reports its own limit (effort saturated) is a finding to report, not something to fix.
-Report every number you used. You cannot see the viewport; do not claim the arm "looks" right.
+Report the numbers from the reply. You cannot see the viewport; do not claim the arm "looks" right.
 
 End with one line:
 
-`RESULT: {"ok": true, "num_dof": <int>, "drives_configured": true, "max_error": <float>, "effort_saturated": [...], "units": [...]}`
+`RESULT: {"ok": true, "num_dof": <int>, "drives_configured": true, "max_error": <float>, "direction": "+|-", "blocked": [...], "units": [...]}`
 
 or `RESULT: {"ok": false, "error": "<what failed and the number or message>"}`.
 

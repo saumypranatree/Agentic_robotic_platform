@@ -36,7 +36,7 @@ def test_queue():
     assert (root / a["id"]).stat().st_mode & 0o777 == 0o777  # the host user and the container both write here
     first = J.claim_next(root)
     assert first["id"] == a["id"] and first["status"] == J.RUNNING
-    assert J.claim_next(root)["id"] == b["id"] and J.claim_next(root) is None  # each job claimed once
+    assert J.claim_next(root)["id"] == b["id"]  # each job claimed once, oldest first
     J.log(a["id"], "hello", root)
     assert J.tail_log(a["id"], root)[-1].endswith("hello")
     assert J.read_result(a["id"], root) is None
@@ -45,6 +45,12 @@ def test_queue():
     (root / a["id"] / "result.json").write_text('["list"]')
     assert J.read_result(a["id"], root) is None
     raises(lambda: J.new_job("u1", {"kind": "stl", "path": "x"}, "k", "K", root=root), "camera needs")
+    assert J.read_job(a["id"], root)["mount"] == {"mode": "end_effector"}  # the default
+    c = J.new_job("u1", CAM, "arm_c", "Arm C", root=root, mount={"mode": "link", "link": "link3"})
+    assert J.read_job(c["id"], root)["mount"] == {"mode": "link", "link": "link3"}
+    for bad in ({"mode": "link"}, {"mode": "elsewhere"}, {"mode": "link", "link": ""}):
+        raises(lambda: J.new_job("u1", CAM, "k", "K", root=root, mount=bad), "mount must be")
+    assert J.claim_next(root)["id"] == c["id"] and J.claim_next(root) is None
     for bad in ("../x", "j/../../etc", "", "J123456", "jab"):
         raises(lambda: J.read_job(bad, root), "bad job id")
     raises(lambda: J.read_job("jabcdef12", root), "no job")

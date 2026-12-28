@@ -91,6 +91,10 @@ def inspect_urdf(path) -> dict:
     gripper_groups: dict[str, list[str]] = {}
     for l in finger_leaves:
         gripper_groups.setdefault(parent_of[l][1], []).append(l)
+    # One leaf on a revolute joint is the arm's own last link (a 6-axis wrist), not a finger: fingers come in
+    # twos, or slide (prismatic).
+    gripper_groups = {k: g for k, g in gripper_groups.items()
+                      if len(g) >= 2 or any(joints[parent_of[l][0]]["type"] == "prismatic" for l in g)}
     # Fingers mounted on a deeper wrist link: the end effector is that wrist link's chain end.
     end_effector = None
     candidates = []

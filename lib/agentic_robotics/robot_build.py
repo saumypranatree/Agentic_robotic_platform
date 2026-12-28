@@ -231,14 +231,17 @@ def import_and_attach(prepared: dict) -> dict:
         cam_default = cam_stage.GetDefaultPrim()
         if not cam_default:
             raise BuildError(f"{cam_path.name} has no default prim; set one in the camera USD")
+        # `camera_asset` is a wrapper this code owns (units scale, re-centring); the camera USD is referenced
+        # one level below it, so the asset's own transform opinions never clash with ours.
         child = stage.DefinePrim(link.GetPath().AppendChild("camera_asset"), "Xform")
-        child.GetReferences().AddReference("./" + prepared["camera_rel"])
+        stage.DefinePrim(child.GetPath().AppendChild("model"), "Xform").GetReferences().AddReference("./" + prepared["camera_rel"])
         # Units: scale the camera asset if its stage is not in the robot's units.
         mpu_robot, mpu_cam = UsdGeom.GetStageMetersPerUnit(stage), UsdGeom.GetStageMetersPerUnit(cam_stage)
         if abs(mpu_robot - mpu_cam) > 1e-9:
             factor = mpu_cam / mpu_robot
             UsdGeom.XformCommonAPI(child).SetScale((factor, factor, factor))
             report["warnings"].append(f"camera USD uses {mpu_cam} m/unit, robot {mpu_robot}: scaled by {factor:g}")
+        _centre_if_far_from_origin(stage, link, child, report)
         if UsdGeom.GetStageUpAxis(stage) != UsdGeom.GetStageUpAxis(cam_stage):
             report["warnings"].append("camera USD and robot USD have different up axes: check the camera orientation")
         # The camera is payload, not a robot part: strip physics so it cannot add bodies or roots.
@@ -248,6 +251,7 @@ def import_and_attach(prepared: dict) -> dict:
                 if prim.HasAPI(api):
                     prim.RemoveAPI(api)
                     stripped += 1
+        _add_box_collider(stage, link, child, report)
         n_cam_prims = sum(1 for _ in Usd.PrimRange(child))
         if n_cam_prims < 2:
             raise BuildError("the camera USD referenced nothing (is its default prim empty?)")
@@ -272,6 +276,63 @@ def import_and_attach(prepared: dict) -> dict:
     report["joints"] = list(spec.joint_names)
     step(f"Registered '{spec.key}' ({spec.display_name})", "ok")
     return report
+
+
+# A camera asset whose geometry sits farther than this from its own origin (in camera sizes) was authored at
+# some place in a scene, not at its mounting point: attaching its origin would leave it floating.
+FAR_FROM_ORIGIN_SIZES = 3.0
+
+
+def _centre_if_far_from_origin(stage, link, child, report: dict) -> None:
+    """Move a camera asset so its geometry is centred on the mount frame when its origin is not near it."""
+    from pxr import Gf, Usd, UsdGeom
+
+    cache = UsdGeom.BBoxCache(Usd.TimeCode.Default(), [UsdGeom.Tokens.default_, UsdGeom.Tokens.render])
+    box = cache.ComputeRelativeBound(child, link).ComputeAlignedRange()
+    if box.IsEmpty():
+        raise BuildError("the camera USD has no geometry to place")
+    centre, size = (box.GetMin() + box.GetMax()) * 0.5, max(box.GetSize())
+    far = far0 = centre.GetLength()
+    mpu = UsdGeom.GetStageMetersPerUnit(stage)
+    report["camera_size_m"] = round(size * mpu, 4)
+    if far > FAR_FROM_ORIGIN_SIZES * size:
+        common = UsdGeom.XformCommonAPI(child)
+        common.SetTranslate(Gf.Vec3d(-centre[0], -centre[1], -centre[2]))
+        report["warnings"].append(
+            f"camera geometry was {far * mpu:.2f} m from its own origin (it is {size * mpu * 1000:.0f} mm across): "
+            "re-centred on the mount frame; use the offset (xyz) to move it onto the flange")
+        again = UsdGeom.BBoxCache(Usd.TimeCode.Default(), [UsdGeom.Tokens.default_, UsdGeom.Tokens.render])
+        box = again.ComputeRelativeBound(child, link).ComputeAlignedRange()
+        far = ((box.GetMin() + box.GetMax()) * 0.5).GetLength()  # measured again, not assumed
+        ops = [(o.GetOpName(), str(o.Get())) for o in UsdGeom.Xformable(child).GetOrderedXformOps()]
+        step(f"Camera geometry re-centred on the mount frame (was {far0 * mpu:.2f} m away, now {far * mpu:.3f} m); ops {ops}")
+        if far > FAR_FROM_ORIGIN_SIZES * size:
+            raise BuildError(f"could not move the camera onto the mount frame (still {far * mpu:.2f} m away)")
+    report["camera_offset_m"] = round(far * mpu, 4)
+
+
+def _add_box_collider(stage, link, child, report: dict) -> None:
+    """One invisible box collider around the camera, on the mount link.
+
+    The camera's own meshes lose their physics (payload, not a robot part), which left the mount link with
+    geometry and no collider. A box the size of the camera makes it collide like a real object would, and is
+    cheaper and more stable than the camera's visual mesh.
+    """
+    from pxr import Gf, Usd, UsdGeom, UsdPhysics
+
+    cache = UsdGeom.BBoxCache(Usd.TimeCode.Default(), [UsdGeom.Tokens.default_, UsdGeom.Tokens.render])
+    box = cache.ComputeRelativeBound(child, link).ComputeAlignedRange()
+    centre, size = (box.GetMin() + box.GetMax()) * 0.5, box.GetSize()
+    cube = UsdGeom.Cube.Define(stage, link.GetPath().AppendChild("camera_collider"))
+    cube.CreateSizeAttr(1.0)
+    common = UsdGeom.XformCommonAPI(cube)
+    common.SetTranslate(Gf.Vec3d(centre[0], centre[1], centre[2]))
+    common.SetScale(Gf.Vec3f(size[0], size[1], size[2]))
+    cube.CreatePurposeAttr(UsdGeom.Tokens.guide)  # not rendered
+    UsdPhysics.CollisionAPI.Apply(cube.GetPrim())
+    report["camera_collider"] = "box"
+    step(f"Camera collider: box {size[0] * UsdGeom.GetStageMetersPerUnit(stage) * 1000:.0f} x "
+         f"{size[1] * UsdGeom.GetStageMetersPerUnit(stage) * 1000:.0f} x {size[2] * UsdGeom.GetStageMetersPerUnit(stage) * 1000:.0f} mm")
 
 
 def build_robot(**kwargs) -> dict:

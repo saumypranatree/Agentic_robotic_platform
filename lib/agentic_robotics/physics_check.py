@@ -15,6 +15,7 @@ module is safe before the Kit app exists.
 """
 
 FLOAT_TOLERANCE_M = 0.01
+DETACHED_GAP_M = 0.05  # a link's geometry this far from its parent link's geometry is not attached to it
 
 
 def check_robot_physics(stage, robot_prim_path: str, support_prim_path: str | None = None) -> dict:
@@ -39,6 +40,7 @@ def check_robot_physics(stage, robot_prim_path: str, support_prim_path: str | No
         issues.append("no rigid bodies found under the robot (nothing will simulate)")
 
     report["joints"] = _joint_info(root, UsdPhysics, Usd, issues)
+    report["attachments"] = _attachment_info(stage, root, bodies, body_paths, UsdPhysics, UsdGeom, Usd, issues)
     report["placement"] = _placement_info(stage, root, support_prim_path, UsdGeom, Usd, issues)
 
     report["ok"] = not issues
@@ -159,6 +161,89 @@ def _joint_info(root, UsdPhysics, Usd, issues):
         "driven_joint_count": len(driven),
         "undriven_joint_count": len(undriven),
     }
+
+
+def _own_range(body, body_paths, UsdGeom, Usd, Gf, frame):
+    """Box of the geometry that belongs to this link (not its child links'), in the local frame of the prim
+    `frame`, or None. A fixed frame makes the box independent of the arm's pose."""
+    cache = UsdGeom.BBoxCache(Usd.TimeCode.Default(), [UsdGeom.Tokens.default_, UsdGeom.Tokens.render])
+    to_frame = UsdGeom.XformCache().GetLocalToWorldTransform(frame).GetInverse()
+    box = None
+    body_path = str(body.GetPath())
+    it = iter(Usd.PrimRange(body, Usd.TraverseInstanceProxies()))
+    for prim in it:
+        if str(prim.GetPath()) != body_path and str(prim.GetPath()) in body_paths:
+            it.PruneChildren()
+            continue
+        if prim.IsA(UsdGeom.Gprim):
+            world = cache.ComputeWorldBound(prim)
+            if world.GetRange().IsEmpty():
+                continue
+            m = world.GetMatrix() * to_frame
+            r = Gf.Range3d()
+            for i in range(8):
+                r.UnionWith(m.Transform(world.GetRange().GetCorner(i)))
+            box = r if box is None else box.UnionWith(r) or box
+    return box
+
+
+def _gap(a, b) -> float:
+    """Distance between two axis-aligned boxes (0 when they touch or overlap)."""
+    import math
+
+    return math.sqrt(sum(max(0.0, a.GetMin()[i] - b.GetMax()[i], b.GetMin()[i] - a.GetMax()[i]) ** 2 for i in range(3)))
+
+
+def _closing_offset(a, c) -> list[float]:
+    """The translation that would bring box c to touch box a, per axis (0 where they already overlap)."""
+    out = []
+    for i in range(3):
+        if c.GetMax()[i] < a.GetMin()[i]:
+            out.append(a.GetMin()[i] - c.GetMax()[i])
+        elif c.GetMin()[i] > a.GetMax()[i]:
+            out.append(a.GetMax()[i] - c.GetMin()[i])
+        else:
+            out.append(0.0)
+    return [round(v, 3) for v in out]
+
+
+def _attachment_info(stage, root, bodies, body_paths, UsdPhysics, UsdGeom, Usd, issues):
+    """Is every link's geometry actually next to the link it is jointed to?
+
+    Catches a payload (camera, tool) that is correct on every physics property yet sits somewhere else in
+    space: the gap between its geometry and its parent link's geometry is measured for every joint, with
+    both boxes in the parent link's frame so the answer does not depend on the arm's pose.
+    """
+    from pxr import Gf
+
+    by_path = {str(b.GetPath()): b for b in bodies}
+    out = []
+    for prim in Usd.PrimRange(root, Usd.TraverseInstanceProxies()):
+        if not prim.IsA(UsdPhysics.Joint):
+            continue
+        joint = UsdPhysics.Joint(prim)
+        b0, b1 = joint.GetBody0Rel().GetTargets(), joint.GetBody1Rel().GetTargets()
+        if not (b0 and b1) or str(b0[0]) not in by_path or str(b1[0]) not in by_path:
+            continue
+        parent, child = str(b0[0]), str(b1[0])
+        frame = by_path[parent]
+        a = _own_range(by_path[parent], body_paths, UsdGeom, Usd, Gf, frame)
+        c = _own_range(by_path[child], body_paths, UsdGeom, Usd, Gf, frame)
+        if a is None or c is None:
+            continue  # a frame-only link has no geometry to be misplaced
+        gap = _gap(a, c)
+        centre = lambda r: [round(x, 3) for x in (r.GetMin() + r.GetMax()) * 0.5]  # noqa: E731
+        out.append({"joint": prim.GetName(), "parent": parent.rsplit("/", 1)[-1], "child": child.rsplit("/", 1)[-1], "gap_m": round(gap, 4),
+                    "child_size_m": [round(x, 3) for x in c.GetSize()], "child_centre": centre(c), "parent_centre": centre(a),
+                    "closing_offset_m": _closing_offset(a, c)})
+        if gap > DETACHED_GAP_M:
+            issues.append(f"{child}: geometry floats {gap:.2f} m away from its parent link {parent.rsplit('/', 1)[-1]} "
+                          f"(gap > {DETACHED_GAP_M} m): it is not attached where its joint says; "
+                          f"moving it by about {out[-1]['closing_offset_m']} m in the parent link's frame would touch it")
+        elif gap > FLOAT_TOLERANCE_M:
+            issues.append(f"{child}: geometry has a {gap * 1000:.0f} mm gap to its parent link {parent.rsplit('/', 1)[-1]}; "
+                          f"moving it by about {out[-1]['closing_offset_m']} m in the parent link's frame would touch it")
+    return out
 
 
 def _base_prim(stage, root, UsdPhysics, Usd):

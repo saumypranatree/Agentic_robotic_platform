@@ -10,7 +10,9 @@ You decide where the camera mounts. You change nothing.
    `end_effector`, `candidates` (tip links of the arm chain), `gripper_links`, `warnings`, and the camera files
    it found: `camera_usd_candidates`, `camera_urdf_candidates`.
 2. Check the job's camera path is in one of those two lists. If not, fail.
-3. Pick the mount link:
+3. Pick the mount link. If the job's `mount.mode` is `link`, the user already chose it: use `mount.link` after
+   checking it is in `links` (fail if not) and skip the rest of this step; say it was the user's choice. Otherwise
+   (`end_effector`):
    - exactly one entry in `candidates` and it equals `end_effector`: that is the mount link;
    - none, or several: do NOT choose. Read the URDF (`Read` the `urdf` path under `uploads/<id>/`), and only
      if the structure itself makes the arm tip unambiguous say why; otherwise fail with the candidates listed.

@@ -12,6 +12,13 @@
     #robot-buttons, #control-buttons { display: flex; flex-direction: column; gap: 6px; }
     #robot-buttons[hidden], #camera-step[hidden], #job-log[hidden] { display: none; }
     #robot-buttons select { padding: 7px; background: #111; color: #e8eaed; border: 1px solid #555; border-radius: 4px; font-size: 14px; }
+    .check { display: flex; gap: 6px; align-items: center; font-size: 13px; }
+    #mount-options[hidden] { display: none; }
+    #mount-options { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+    .mounttitle { font-size: 13px; }
+    #mount-options select { padding: 6px; background: #111; color: #e8eaed; border: 1px solid #555; border-radius: 4px; }
+    #mount-options input[type=text] { width: 100%; box-sizing: border-box; background: #111; color: #e8eaed; border: 1px solid #555; border-radius: 4px; padding: 5px; }
+    #mount-options select:disabled { opacity: 0.5; }
     .pathrow { display: flex; gap: 6px; margin-bottom: 8px; }
     .pathrow input { flex: 1; min-width: 0; background: #111; color: #e8eaed; border: 1px solid #555; border-radius: 4px; padding: 5px; font-size: 12px; }
     #robot-note { font-size: 12px; color: #c8cacd; }
@@ -65,6 +72,14 @@
       <label class="pick">2. Camera USD file<input type="file" id="camera-usd" accept=".usd,.usda,.usdc,.usdz"></label>
       <label class="pick">or camera URDF folder<input type="file" id="camera-urdf" webkitdirectory></label>
       <div class="pathrow"><input type="text" id="camera-path" placeholder="or paste a camera USD file or URDF folder path"><button id="camera-path-go">Use path</button></div>
+    </div>
+    <div id="mount-options" hidden>
+      <div class="mounttitle">3. Where does the camera go?</div>
+      <label class="check"><input type="radio" name="mount" value="end_effector" checked> On the end effector (the arm's tip)</label>
+      <label class="check"><input type="radio" name="mount" value="link"> Clamp it on a link of the robot</label>
+      <select id="mount-link" disabled></select>
+      <label class="mounttitle">Offset from that link, metres (x y z)<input type="text" id="mount-xyz" value="0 0 0"></label>
+      <button id="add-camera">Add the camera to the robot</button>
     </div>
     <div id="upload-status">Pick the robot URDF folder to start.</div>
     <pre id="job-log" hidden></pre>

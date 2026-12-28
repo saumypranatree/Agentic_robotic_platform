@@ -42,7 +42,7 @@ from agentic_robotics.onboarding import onboard_robot  # noqa: E402
 from agentic_robotics.report import write_report  # noqa: E402
 from agentic_robotics.robot_registry import BUILTIN_KEYS, ROBOTS, get_robot, load_custom_robots  # noqa: E402
 from agentic_robotics.physics_check import check_robot_physics  # noqa: E402
-from agentic_robotics import agent_loop, jobs, robot_build  # noqa: E402
+from agentic_robotics import agent_loop, jobs, motion_check, robot_build  # noqa: E402
 from agentic_robotics.stability_check import check_robot_stability  # noqa: E402
 from agentic_robotics.scene import TABLE_PATH, build_environment, table_mount_position  # noqa: E402
 from isaacsim.core.utils.stage import get_current_stage  # noqa: E402
@@ -131,6 +131,16 @@ def _home(robot: str, duration_s: float = 2.0) -> dict:
     return entry.controller.home(duration_s=duration_s)
 
 
+def _test_move(robot: str) -> dict:
+    """Nudge every joint 0.3 rad one way, then the other if the first is blocked (see motion_check)."""
+    entry = _require_onboarded(robot)
+    if entry is None:
+        return {"error": f"'{robot}' has not been onboarded yet in this session. Call onboard_robot first."}
+    state = entry.controller.get_joint_state()
+    step(f"Test move: nudging {len(state['positions'])} joints by {motion_check.NUDGE_RAD} rad")
+    return motion_check.run(lambda t: entry.controller.move_to(t, duration_s=2.0), entry.controller.home, state)
+
+
 def _get_joint_state(robot: str) -> dict:
     entry = _require_onboarded(robot)
     if entry is None:
@@ -204,7 +214,8 @@ def _import_path(path: str, kind: str, upload_id: str | None = None) -> dict:
     return out
 
 
-def _submit_job(upload_id: str, camera: str, xyz: str = "0 0 0", rpy: str = "0 0 0") -> dict:
+def _submit_job(upload_id: str, camera: str, xyz: str = "0 0 0", rpy: str = "0 0 0",
+                mount_mode: str = "end_effector", mount_link: str | None = None) -> dict:
     """Queue the agent pipeline (a host watcher runs the orchestrator agent) for an uploaded
     robot + camera. Everything the agents are told is validated here, not taken from the browser."""
     if onboarded:
@@ -218,8 +229,19 @@ def _submit_job(upload_id: str, camera: str, xyz: str = "0 0 0", rpy: str = "0 0
     kind = next((k for k, files in kinds.items() if camera in files), None)
     if kind is None:
         return {"error": f"camera {camera!r} is not in the upload; found {kinds}"}
+    try:
+        offset = [float(v) for v in str(xyz).split()]
+        assert len(offset) == 3 and all(abs(v) <= 1.0 for v in offset)
+    except (ValueError, AssertionError):
+        return {"error": f"offset must be three numbers in metres, each within 1 m (x y z), not {xyz!r}"}
+    xyz = " ".join(f"{v:g}" for v in offset)
+    if mount_mode not in ("end_effector", "link"):
+        return {"error": f"mount_mode must be 'end_effector' or 'link', not {mount_mode!r}"}
+    if mount_mode == "link" and mount_link not in info["links"]:
+        return {"error": f"link {mount_link!r} is not in the robot URDF; links: {info['links']}"}
+    mount = {"mode": mount_mode, **({"link": mount_link} if mount_mode == "link" else {})}
     key = jobs.unique_key(info["suggested_key"], set(ROBOTS))
-    job = jobs.new_job(upload_id, {"kind": kind, "path": camera}, key, info.get("robot") or key, xyz, rpy)
+    job = jobs.new_job(upload_id, {"kind": kind, "path": camera}, key, info.get("robot") or key, xyz, rpy, mount=mount)
     return {"job_id": job["id"], "robot_key": key, "camera_kind": kind}
 
 
@@ -271,6 +293,7 @@ for name, fn in {
     "inspect_upload": _inspect_upload,
     "build_robot": _build_robot,
     "import_path": _import_path,
+    "test_move": _test_move,
     "submit_job": _submit_job,
     "job_status": _job_status,
     "shutdown": _shutdown,

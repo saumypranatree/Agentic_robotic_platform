@@ -27,6 +27,7 @@ HOLD_SATURATED_FRACTION = 0.5  # fraction of hold steps above 95% effort that co
 
 # physics_check issue text -> cause, first match wins
 _PHYSICS_CAUSES = (
+    ("geometry floats", "placement"),  # before "joint": its text mentions the joint
     ("collider", "collision"),
     ("collision", "collision"),
     ("stiffness", "drives"),
@@ -126,15 +127,26 @@ def _tracking_checks(controller, spec: RobotSpec, issues: list, render: bool, re
         reached.append(m["reached"])
     last = moves[-1]
     err = np.abs(np.asarray(last["error"]))
+    # A joint that cannot follow in one direction may just be pressing on the table (a UR shoulder lift does):
+    # try the mirrored move, and only a joint that fails both ways is a tracking problem.
+    blocked_one_way: list[str] = []
+    if (err > MAX_TRACKING_ERROR).any():
+        mirror = [spec.home_position[i] + 0.25 * (j.lower - spec.home_position[i]) for i, j in enumerate(spec.joints)]
+        controller.home(duration_s=1.5, render=render)
+        back = controller.move_to(mirror, duration_s=2.5, render=render)
+        err_back = np.abs(np.asarray(back["error"]))
+        both = (err > MAX_TRACKING_ERROR) & (err_back > MAX_TRACKING_ERROR)
+        blocked_one_way = [names[i] for i in np.where((err > MAX_TRACKING_ERROR) & ~both)[0]]
+        err = np.where(both, err, np.minimum(err, MAX_TRACKING_ERROR))  # tracked in one direction: not a fault
     for i in np.where(err > MAX_TRACKING_ERROR)[0]:
-        _issue(issues, "controller", "tracking", f"{names[i]} ends {err[i]:.3f} rad off the demo target (limit {MAX_TRACKING_ERROR}); if it passes without the table (--no-table) the table is blocking it")
+        _issue(issues, "controller", "tracking", f"{names[i]} ends {err[i]:.3f} rad off the demo target in both directions (limit {MAX_TRACKING_ERROR}); if it passes without the table (--no-table) the table is blocking it")
     for i, s in enumerate(last["effort_saturated"]):
         if s:
             _issue(issues, "drives", "move_effort", f"{names[i]} hit its effort limit during the demo move ({last['measured_effort'][i]:.1f} N*m)")
     spread = np.ptp(np.asarray(reached), axis=0) if repeats > 1 else np.zeros(len(spec.joints))
     for i in np.where(spread > MAX_REPEAT_SPREAD)[0]:
         _issue(issues, "controller", "repeatability", f"{names[i]} end pose varies {spread[i]:.3f} rad across {repeats} identical moves")
-    return {"target": target, "max_error": float(err.max()), "error": last["error"], "measured_effort": last["measured_effort"],
+    return {"target": target, "blocked_one_way": blocked_one_way, "max_error": float(err.max()), "error": last["error"], "measured_effort": last["measured_effort"],
             "effort_saturated": last["effort_saturated"], "repeat_spread": spread.tolist(), "repeats": repeats}
 
 

@@ -5,7 +5,7 @@ tools: Agent, Read, Glob, Grep, Bash
 ---
 
 You orchestrate one job. The prompt gives you the job id; the job is `jobs/<job_id>/job.json`
-(read it first: `upload_id`, `camera` {kind, path}, `robot_key`, `display_name`, `xyz`, `rpy`).
+(read it first: `upload_id`, `camera` {kind, path}, `mount` {mode: end_effector | link, link?}, `robot_key`, `display_name`, `xyz`, `rpy`).
 You do none of the stage work yourself: you delegate, check each reply against the pass condition
 below, and decide the next step. The sim is reached only through
 `python3 scripts/sim_cli.py <action> '<json args>'` (the stage agents know how); never start a second
@@ -15,9 +15,9 @@ Isaac Sim process and never edit code.
 
 | # | Stage | Agent to call | Pass condition |
 |---|-------|---------------|----------------|
-| 1 | intake | `upload-intake-agent` | it returns one `mount_link` that the URDF really has, and the camera file is in the upload |
+| 1 | intake | `upload-intake-agent` | it returns one `mount_link` that the URDF really has (the user's own link when `mount.mode` is `link`), and the camera file is in the upload |
 | 2 | build | `camera-attach-agent` | `build_robot` returned a `usd_path` that exists, `camera_attached` true, `usd_joint_count` equal to the movable joints from intake |
-| 3 | onboard | `live-onboard-agent` | `num_dof` equals `usd_joint_count`, `dof_match_expected` and `drives_configured` true, test move max error under 0.1 rad |
+| 3 | onboard | `live-onboard-agent` | `num_dof` equals `usd_joint_count`, `dof_match_expected` and `drives_configured` true, `test_move` returned ok (max error under 0.1 rad in at least one direction) |
 | 4 | validate | `robot-validation-agent` | the `check_stability` result is reported with every issue and its evidence |
 
 Pass each agent exactly what it needs (job fields plus the previous stage's JSON reply). Each agent ends its

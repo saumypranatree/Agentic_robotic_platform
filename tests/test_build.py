@@ -37,6 +37,21 @@ def links_of(urdf):
     return {l.get("name") for l in ET.parse(urdf).getroot().findall("link")}
 
 
+def end_effector_detection_tests():
+    """A 6/7-axis arm with no gripper ends at its last link; two prismatic fingers are a gripper."""
+    from agentic_robotics.robot_import import inspect_urdf
+    cases = {"universal-robots-ur10e": ("wrist_3_link", []), "kuka-iiwa-14": ("link7", []),
+             "agilex-piper": ("link6", ["link7", "link8"])}
+    for folder, (tip, gripper) in cases.items():
+        found = list((REPO / "urdf").glob(f"**/{folder}/*.urdf"))
+        if not found:
+            print(f"SKIPPED end-effector check for {folder}: no URDF under urdf/")
+            continue
+        info = inspect_urdf(found[0])
+        assert info["end_effector"] == tip and info["gripper_links"] == gripper, (folder, info["end_effector"], info["gripper_links"])
+    print("ok end effector detection")
+
+
 def camera_urdf_tests():
     """A camera given as a device URDF folder (RealSense D435i) is merged by the attach skill."""
     rs = next(REPO.glob("urdf/realsense-d435i-urdf/*/realsense-d435i.urdf"), None) if (REPO / "urdf").is_dir() else None
@@ -118,6 +133,7 @@ def main():
     U.save_stream("t1", "r/a.urdf", io.BytesIO(b"<robot xmlns:xacro='x'><xacro:macro/></robot>"), 45, root=ur4)
     fails(lambda: B.inspect_upload("t1", root=ur4), "xacro")
     shutil.rmtree(ur); shutil.rmtree(cd)
+    end_effector_detection_tests()
     camera_urdf_tests()
     print("build tests passed")
 

@@ -248,13 +248,17 @@ const cameraUrdfEl = document.getElementById('camera-urdf') as HTMLInputElement;
 const uploadStatusEl = document.getElementById('upload-status')!;
 const jobLogEl = document.getElementById('job-log')!;
 let uploadId: string | undefined;
+let stagedCamera: { path: string; kind: string } | undefined;
+const mountOptionsEl = document.getElementById('mount-options')!;
+const mountLinkEl = document.getElementById('mount-link') as HTMLSelectElement;
+const mountModeEls = Array.from(document.querySelectorAll<HTMLInputElement>('input[name=mount]'));
 let jobRunning = false;
 
 const extOf = (name: string): string => name.slice(name.lastIndexOf('.')).toLowerCase();
 const pathOf = (f: File): string => f.webkitRelativePath || f.name;
 
 function setUploadInputs(enabled: boolean): void {
-  for (const id of ['robot-folder', 'camera-usd', 'camera-urdf', 'robot-path', 'robot-path-go', 'camera-path', 'camera-path-go']) {
+  for (const id of ['add-camera', 'mount-xyz', 'robot-folder', 'camera-usd', 'camera-urdf', 'robot-path', 'robot-path-go', 'camera-path', 'camera-path-go']) {
     (document.getElementById(id) as HTMLInputElement | HTMLButtonElement).disabled = !enabled;
   }
 }
@@ -288,10 +292,13 @@ async function afterRobotUploaded(id: string): Promise<void> {
     return;
   }
   uploadId = id;
+  stagedCamera = undefined;
+  mountOptionsEl.hidden = true;
+  mountLinkEl.replaceChildren(...(info.links as string[]).map((l) => new Option(l, l, false, l === info.end_effector)));
   uploadStatusEl.textContent = [
     `${info.robot}: ${info.movable_joints.length} movable joints.`,
     info.end_effector ? `End effector: ${info.end_effector}.` : 'End effector unclear: the agents will say what they need.',
-    'Now add the camera (step 2).',
+    'Now give the camera (step 2).',
     ...(info.warnings as string[]),
   ].join('\n');
   cameraUsdEl.value = '';
@@ -320,14 +327,38 @@ async function uploadRobot(): Promise<void> {
   }
 }
 
-async function startJob(cameraPath: string, kind: string): Promise<void> {
-  const job = await call('submit_job', { upload_id: uploadId, camera: cameraPath });
-  if (job.error) {
-    uploadStatusEl.textContent = job.error;
-    return;
+// The camera is only staged here: nothing starts until the user says where it goes and presses the button.
+function stageCamera(cameraPath: string, kind: string): void {
+  stagedCamera = { path: cameraPath, kind };
+  mountOptionsEl.hidden = false;
+  uploadStatusEl.textContent = `Camera ready (${cameraPath.replace(/^camera\//, '')}). Choose where it goes, then press "Add the camera to the robot".`;
+}
+
+async function addCamera(): Promise<void> {
+  if (!stagedCamera || !uploadId || jobRunning) return;
+  const mode = mountModeEls.find((el) => el.checked)?.value ?? 'end_effector';
+  setBusy(true);
+  try {
+    const job = await call('submit_job', {
+      upload_id: uploadId,
+      camera: stagedCamera.path,
+      xyz: (document.getElementById('mount-xyz') as HTMLInputElement).value,
+      mount_mode: mode,
+      ...(mode === 'link' ? { mount_link: mountLinkEl.value } : {}),
+    });
+    if (job.error) {
+      uploadStatusEl.textContent = job.error;
+      return;
+    }
+    mountOptionsEl.hidden = true;
+    uploadStatusEl.textContent = `Agents started for ${job.robot_key}: camera (${stagedCamera.kind}) ${mode === 'link' ? `on ${mountLinkEl.value}` : 'on the end effector'}.`;
+    followJob(job.job_id);
+  } catch (err) {
+    uploadStatusEl.textContent = `Could not start the agents: ${err}`;
+  } finally {
+    setBusy(false);
+    if (jobRunning) setUploadInputs(false);
   }
-  uploadStatusEl.textContent = `Camera uploaded (${kind}). Agents started for ${job.robot_key}.`;
-  followJob(job.job_id);
 }
 
 async function uploadCameraAndStart(files: File[], kind: 'usd' | 'urdf'): Promise<void> {
@@ -355,7 +386,7 @@ async function uploadCameraAndStart(files: File[], kind: 'usd' | 'urdf'): Promis
       }
       cameraPath = `camera/${pathOf(urdfs[0])}`;
     }
-    await startJob(cameraPath, kind);
+    stageCamera(cameraPath, kind);
   } catch (err) {
     uploadStatusEl.textContent = `Camera upload failed: ${err}`;
   } finally {
@@ -438,5 +469,8 @@ pathButton(document.getElementById('camera-path') as HTMLInputElement, async (pa
     uploadStatusEl.textContent = got.error;
     return;
   }
-  await startJob(got.camera, extOf(got.camera) === '.urdf' ? 'urdf' : 'usd');
+  stageCamera(got.camera, extOf(got.camera) === '.urdf' ? 'urdf' : 'usd');
 });
+
+document.getElementById('add-camera')!.onclick = addCamera;
+for (const el of mountModeEls) el.onchange = () => (mountLinkEl.disabled = mountModeEls.find((r) => r.checked)?.value !== 'link');
