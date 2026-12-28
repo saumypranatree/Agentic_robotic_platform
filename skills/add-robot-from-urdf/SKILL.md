@@ -24,7 +24,8 @@ inputs and reacts to errors.
 4. **Build.** `build_robot(upload_id, key, mount_link, camera_usd | camera_urdf,
    replace_gripper, xyz, rpy)`. A camera is either a USD file (`camera_usd`) or a device URDF with its
    meshes (`camera_urdf`, merged by the attach skill; geometry only, no render camera prim); never both.
-   Camera files are uploaded under `camera/`. It copies the URDF, adds the camera frame with
+   Camera files are uploaded under `camera/`. The camera is placed flush on the mount link's outer face
+   automatically (`auto_place`, default true; see `skills/place-device-on-link/SKILL.md`); `xyz` is an extra offset. It copies the URDF, adds the camera frame with
    `skills/attach-device-to-robot/scripts/attach_device_urdf.py`, imports it to USD,
    references the camera USD on that frame (camera physics is stripped, units
    are scaled), checks the joint count, registers the robot and returns

@@ -5,7 +5,7 @@ tools: Agent, Read, Glob, Grep, Bash
 ---
 
 You orchestrate one job. The prompt gives you the job id; the job is `jobs/<job_id>/job.json`
-(read it first: `upload_id`, `camera` {kind, path}, `mount` {mode: end_effector | link, link?}, `robot_key`, `display_name`, `xyz`, `rpy`).
+(read it first: `upload_id`, `camera` {kind, path}, `mount` {mode: end_effector | link, link?}, `auto_place`, `robot_key`, `display_name`, `xyz`, `rpy`).
 You do none of the stage work yourself: you delegate, check each reply against the pass condition
 below, and decide the next step. The sim is reached only through
 `python3 scripts/sim_cli.py <action> '<json args>'` (the stage agents know how); never start a second

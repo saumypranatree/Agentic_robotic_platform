@@ -78,7 +78,8 @@
       <label class="check"><input type="radio" name="mount" value="end_effector" checked> On the end effector (the arm's tip)</label>
       <label class="check"><input type="radio" name="mount" value="link"> Clamp it on a link of the robot</label>
       <select id="mount-link" disabled></select>
-      <label class="mounttitle">Offset from that link, metres (x y z)<input type="text" id="mount-xyz" value="0 0 0"></label>
+      <label class="check"><input type="checkbox" id="auto-place" checked> Place it flush on the link's outer surface automatically</label>
+      <label class="mounttitle">Extra offset after that, metres (x y z)<input type="text" id="mount-xyz" value="0 0 0"></label>
       <button id="add-camera">Add the camera to the robot</button>
     </div>
     <div id="upload-status">Pick the robot URDF folder to start.</div>

@@ -110,6 +110,16 @@
       "prompt": "Add a depth camera to the front of a mobile robot",
       "expect": "attach-device-to-robot",
       "check": "asks which link; uses the chassis frame, not a moving link"
+    },
+    {
+      "prompt": "The camera I attached is not visible, it seems to be inside the arm. Put it on the outside of the wrist link.",
+      "expect": "place-device-on-link",
+      "check": "build report has placement.mode == 'auto' and check_physics attachments gap_m < 0.01"
+    },
+    {
+      "prompt": "What xyz offset should I use for the camera on this robot's end effector?",
+      "expect": "place-device-on-link",
+      "check": "the answer uses auto placement (auto_place) or measures the link, not a guessed number"
     }
   ]
 }

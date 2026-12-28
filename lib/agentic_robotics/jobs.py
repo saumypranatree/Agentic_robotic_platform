@@ -47,7 +47,7 @@ def _write_json(path: Path, data: dict) -> None:
 
 
 def new_job(upload_id: str, camera: dict, robot_key: str, display_name: str,
-            xyz: str = "0 0 0", rpy: str = "0 0 0", root: Path = JOBS_ROOT, mount: dict | None = None) -> dict:
+            xyz: str = "0 0 0", rpy: str = "0 0 0", root: Path = JOBS_ROOT, mount: dict | None = None, auto_place: bool = True) -> dict:
     """camera = {"kind": "usd" | "urdf", "path": "<relative path in the upload>"}
     mount = {"mode": "end_effector"} (the agents find the arm's tip) or {"mode": "link", "link": "<name>"}
     (the user chose the link the camera is clamped to)."""
@@ -63,7 +63,7 @@ def new_job(upload_id: str, camera: dict, robot_key: str, display_name: str,
     mount = mount or {"mode": "end_effector"}
     if mount.get("mode") not in ("end_effector", "link") or (mount["mode"] == "link" and not mount.get("link")):
         raise JobError("mount must be {'mode': 'end_effector'} or {'mode': 'link', 'link': <name>}")
-    job = {"id": job_id, "upload_id": upload_id, "camera": camera, "mount": mount, "robot_key": robot_key,
+    job = {"id": job_id, "upload_id": upload_id, "camera": camera, "mount": mount, "auto_place": auto_place, "robot_key": robot_key,
            "display_name": display_name, "xyz": xyz, "rpy": rpy, "status": QUEUED, "stage": "queued",
            "summary": "", "created": now, "updated": now}
     _write_json(folder / "job.json", job)

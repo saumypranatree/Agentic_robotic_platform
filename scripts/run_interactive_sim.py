@@ -183,7 +183,8 @@ def _inspect_upload(upload_id: str, urdf: str | None = None) -> dict:
 
 def _build_robot(upload_id: str, key: str, display_name: str, mount_link: str, urdf: str | None = None,
                  camera_usd: str | None = None, replace_gripper: bool = False,
-                 xyz: str = "0 0 0", rpy: str = "0 0 0", camera_urdf: str | None = None) -> dict:
+                 xyz: str = "0 0 0", rpy: str = "0 0 0", camera_urdf: str | None = None,
+                 auto_place: bool = True) -> dict:
     """URDF upload (+ camera USD) -> registered robot with a final USD. Refuses
     to overwrite a robot that is on the stage right now."""
     if key in onboarded:
@@ -192,7 +193,7 @@ def _build_robot(upload_id: str, key: str, display_name: str, mount_link: str, u
         return robot_build.build_robot(upload_id=upload_id, key=key, display_name=display_name,
                                        mount_link=mount_link, urdf=urdf, camera_usd=camera_usd,
                                        replace_gripper=replace_gripper, xyz=xyz, rpy=rpy,
-                                       camera_urdf=camera_urdf)
+                                       camera_urdf=camera_urdf, auto_place=auto_place)
     except (robot_build.BuildError, robot_build.UrdfError) as exc:
         return {"error": str(exc)}
 
@@ -215,7 +216,7 @@ def _import_path(path: str, kind: str, upload_id: str | None = None) -> dict:
 
 
 def _submit_job(upload_id: str, camera: str, xyz: str = "0 0 0", rpy: str = "0 0 0",
-                mount_mode: str = "end_effector", mount_link: str | None = None) -> dict:
+                mount_mode: str = "end_effector", mount_link: str | None = None, auto_place: bool = True) -> dict:
     """Queue the agent pipeline (a host watcher runs the orchestrator agent) for an uploaded
     robot + camera. Everything the agents are told is validated here, not taken from the browser."""
     if onboarded:
@@ -241,7 +242,7 @@ def _submit_job(upload_id: str, camera: str, xyz: str = "0 0 0", rpy: str = "0 0
         return {"error": f"link {mount_link!r} is not in the robot URDF; links: {info['links']}"}
     mount = {"mode": mount_mode, **({"link": mount_link} if mount_mode == "link" else {})}
     key = jobs.unique_key(info["suggested_key"], set(ROBOTS))
-    job = jobs.new_job(upload_id, {"kind": kind, "path": camera}, key, info.get("robot") or key, xyz, rpy, mount=mount)
+    job = jobs.new_job(upload_id, {"kind": kind, "path": camera}, key, info.get("robot") or key, xyz, rpy, mount=mount, auto_place=bool(auto_place))
     return {"job_id": job["id"], "robot_key": key, "camera_kind": kind}
 
 

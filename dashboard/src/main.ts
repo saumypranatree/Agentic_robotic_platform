@@ -264,7 +264,7 @@ function syncRobotPathButton(): void {
 }
 
 function setUploadInputs(enabled: boolean): void {
-  for (const id of ['add-camera', 'mount-xyz', 'robot-folder', 'camera-usd', 'camera-urdf', 'robot-path', 'robot-path-go', 'camera-path', 'camera-path-go']) {
+  for (const id of ['add-camera', 'mount-xyz', 'auto-place', 'robot-folder', 'camera-usd', 'camera-urdf', 'robot-path', 'robot-path-go', 'camera-path', 'camera-path-go']) {
     (document.getElementById(id) as HTMLInputElement | HTMLButtonElement).disabled = !enabled;
   }
   if (enabled) syncRobotPathButton();
@@ -350,6 +350,7 @@ async function addCamera(): Promise<void> {
       upload_id: uploadId,
       camera: stagedCamera.path,
       xyz: (document.getElementById('mount-xyz') as HTMLInputElement).value,
+      auto_place: (document.getElementById('auto-place') as HTMLInputElement).checked,
       mount_mode: mode,
       ...(mode === 'link' ? { mount_link: mountLinkEl.value } : {}),
     });

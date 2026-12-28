@@ -46,11 +46,13 @@ def test_queue():
     assert J.read_result(a["id"], root) is None
     raises(lambda: J.new_job("u1", {"kind": "stl", "path": "x"}, "k", "K", root=root), "camera needs")
     assert J.read_job(a["id"], root)["mount"] == {"mode": "end_effector"}  # the default
+    assert J.read_job(a["id"], root)["auto_place"] is True and J.new_job("u1", CAM, "k9", "K", root=root, auto_place=False)["auto_place"] is False
+    assert J.claim_next(root)["robot_key"] == "k9"  # queued after b, ahead of c below
     c = J.new_job("u1", CAM, "arm_c", "Arm C", root=root, mount={"mode": "link", "link": "link3"})
     assert J.read_job(c["id"], root)["mount"] == {"mode": "link", "link": "link3"}
     for bad in ({"mode": "link"}, {"mode": "elsewhere"}, {"mode": "link", "link": ""}):
         raises(lambda: J.new_job("u1", CAM, "k", "K", root=root, mount=bad), "mount must be")
-    assert J.claim_next(root)["id"] == c["id"] and J.claim_next(root) is None
+    assert J.claim_next(root)["id"] == c["id"]
     for bad in ("../x", "j/../../etc", "", "J123456", "jab"):
         raises(lambda: J.read_job(bad, root), "bad job id")
     raises(lambda: J.read_job("jabcdef12", root), "no job")

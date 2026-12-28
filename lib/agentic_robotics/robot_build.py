@@ -20,6 +20,7 @@ from pathlib import Path
 
 from . import upload
 from .upload import open_permissions
+from .placement import add_xyz, place_on_outer_face
 from .robot_import import UrdfError, camera_wrapper_urdf, inspect_urdf, spec_from_urdf
 from .robot_registry import (
     BUILTIN_KEYS, CUSTOM_DIR, REPO_ROOT, RobotSpec, register_robot, save_custom_robot,
@@ -203,8 +204,9 @@ def _gripper_roots(info: dict) -> list[str]:
     return list(info["gripper_links"])
 
 
-def import_and_attach(prepared: dict) -> dict:
-    """USD half: needs Isaac Sim (omni.kit and pxr)."""
+def import_and_attach(prepared: dict, register: bool = True) -> dict:
+    """USD half: needs Isaac Sim (omni.kit and pxr). register=False leaves the robot unregistered (the caller will
+    measure it and may import again)."""
     from pxr import Sdf, Usd, UsdGeom, UsdPhysics
 
     from .onboarding import _import_from_urdf
@@ -271,13 +273,19 @@ def import_and_attach(prepared: dict) -> dict:
         report["warnings"].append("camera URDF gives geometry only: no render camera prim was created")
         step(f"Camera URDF links in the USD: {len(merged)}")
 
+    report["robot"] = spec.key
+    report["joints"] = list(spec.joint_names)
+    if register:
+        _register(prepared, report)
+    return report
+
+
+def _register(prepared: dict, report: dict) -> None:
+    spec: RobotSpec = prepared["spec"]
     register_robot(spec)
     save_custom_robot(spec)
     open_permissions(Path(prepared["out_dir"]))
-    report["robot"] = spec.key
-    report["joints"] = list(spec.joint_names)
     step(f"Registered '{spec.key}' ({spec.display_name})", "ok")
-    return report
 
 
 # A camera asset whose geometry sits farther than this from its own origin (in camera sizes) was authored at
@@ -376,11 +384,80 @@ def _add_box_collider(stage, link, child, report: dict) -> None:
          f"{size[1] * UsdGeom.GetStageMetersPerUnit(stage) * 1000:.0f} x {size[2] * UsdGeom.GetStageMetersPerUnit(stage) * 1000:.0f} mm")
 
 
-def build_robot(**kwargs) -> dict:
+def _measure_mount(usd_path) -> tuple | None:
+    """(mount link box, camera box), both in the mount link's frame, from the imported USD; None when the mount
+    link has no geometry of its own (a bare tool frame, where the origin already is the right place)."""
+    from pxr import Gf, Usd, UsdGeom, UsdPhysics
+
+    from .physics_check import _own_range
+
+    stage = Usd.Stage.Open(str(usd_path))
+    prims = list(Usd.PrimRange(stage.GetPseudoRoot(), Usd.TraverseInstanceProxies()))
+    paths = {str(p.GetPath()) for p in prims if p.HasAPI(UsdPhysics.RigidBodyAPI)}
+    joint = next((p for p in prims if p.GetName() == f"{CAMERA_PREFIX}mount_joint" and p.IsA(UsdPhysics.Joint)), None)
+    if joint is None:
+        raise BuildError("cannot place the camera: the imported USD has no camera mount joint")
+    j = UsdPhysics.Joint(joint)
+    b0, b1 = j.GetBody0Rel().GetTargets(), j.GetBody1Rel().GetTargets()
+    if not (b0 and b1):
+        raise BuildError("cannot place the camera: its mount joint is not between two links")
+    parent, camera = stage.GetPrimAtPath(b0[0]), stage.GetPrimAtPath(b1[0])
+    link_box = _own_range(parent, paths, UsdGeom, Usd, Gf, parent)
+    cam_box = _own_range(camera, paths, UsdGeom, Usd, Gf, parent)
+    if cam_box is None:
+        raise BuildError("cannot place the camera: it has no geometry to measure")
+    if link_box is None:
+        return None
+    as_tuple = lambda r: (tuple(r.GetMin()), tuple(r.GetMax()))  # noqa: E731
+    return as_tuple(link_box), as_tuple(cam_box)
+
+
+def _set_mount_xyz(variant_urdf: str, xyz: str) -> None:
+    """Move the camera by rewriting the origin of its mount joint in the merged URDF."""
+    tree = ET.parse(variant_urdf)
+    joint = next((j for j in tree.getroot().iter("joint") if j.get("name") == f"{CAMERA_PREFIX}mount_joint"), None)
+    origin = joint.find("origin") if joint is not None else None
+    if origin is None:
+        raise BuildError("cannot place the camera: the merged URDF has no camera mount joint origin")
+    origin.set("xyz", xyz)
+    tree.write(variant_urdf)
+
+
+def build_robot(auto_place: bool = True, **kwargs) -> dict:
     """prepare_variant + import_and_attach. Raises BuildError with a message the
-    dashboard can show; any other exception is a bug."""
+    dashboard can show; any other exception is a bug.
+
+    auto_place: put the camera flush on the outer face of the mount link (measured from the geometry; see
+    placement.py) instead of at the link's origin, which is usually buried inside the arm. `xyz` is then an
+    extra offset from that spot. With auto_place=False, xyz is the offset from the link origin as before."""
+    has_camera = bool(kwargs.get("camera_usd") or kwargs.get("camera_urdf"))
+    user_xyz = kwargs.get("xyz", "0 0 0")
+    auto = auto_place and has_camera
+    if auto:
+        kwargs["xyz"] = "0 0 0"  # first import at the link origin, only to measure
     prepared = prepare_variant(**kwargs)
-    report = import_and_attach(prepared)
+    report = import_and_attach(prepared, register=not auto)
     report["variant_urdf"] = prepared["variant_urdf"]
     report["removed_gripper"] = prepared["removed_gripper"]
+    if not auto:
+        return report
+
+    measured = _measure_mount(report["usd_path"])
+    found = place_on_outer_face(*measured) if measured else None
+    delta = found["delta"] if found else [0.0, 0.0, 0.0]
+    final_xyz = add_xyz(user_xyz, delta)
+    if final_xyz.split() != ["0", "0", "0"]:
+        step(f"Camera placement: {(found['face'] + ' face of ' + str(kwargs.get('mount_link'))) if found else 'user offset only'}; "
+             f"mount joint xyz {final_xyz}")
+        _set_mount_xyz(prepared["variant_urdf"], final_xyz)
+        warnings = report["warnings"]
+        report = import_and_attach(prepared, register=False)  # the URDF changed, so the USD is rebuilt
+        report["variant_urdf"], report["removed_gripper"] = prepared["variant_urdf"], prepared["removed_gripper"]
+        report["warnings"] = warnings
+    if found is None:
+        report["warnings"].append("camera not auto-placed: the mount link has no geometry, or it is centred on its origin, "
+                                  "so there is no clear outer face; it is at the link origin plus your offset")
+    report["placement"] = {"mode": "auto" if found else "origin", "face": found["face"] if found else None,
+                           "mount_xyz": final_xyz, "auto_delta_m": delta}
+    _register(prepared, report)
     return report

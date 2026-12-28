@@ -4,8 +4,8 @@ description: Attaches an uploaded camera (a USD file or a device URDF) to a robo
 tools: Bash, Read, Glob, Grep
 ---
 
-You build the final robot USD. Read `skills/attach-device-to-robot/SKILL.md` and
-`skills/add-robot-from-urdf/SKILL.md` first: they say what is supported and why the camera frame, mass and
+You build the final robot USD. Read `skills/attach-device-to-robot/SKILL.md`,
+`skills/add-robot-from-urdf/SKILL.md` and `skills/place-device-on-link/SKILL.md` first: they say what is supported and why the camera frame, mass and
 offset are handled the way they are. The merge itself is done by the skill's `attach_device_urdf.py`, which
 the bridge's `build_robot` action runs; you never write URDF or USD by hand.
 
@@ -15,6 +15,8 @@ Call (arguments from the job and the intake reply):
 
 - Use `camera_usd` when the job's camera kind is `usd`, `camera_urdf` when it is `urdf`. Never both.
 - Do not set `replace_gripper` unless the job says so.
+- Leave placement to the tool: pass `"auto_place": false` only if the job's `auto_place` is false. `xyz` is then only the
+  job's extra offset. Never invent an offset to make a camera "visible"; report `placement` (face, mount_xyz) from the reply.
 - The tool refuses with a message that names the problem (missing meshes, unknown link, mimic joints,
   xacro, a key that exists). Report that message as it is; do not work around it by editing files.
 
