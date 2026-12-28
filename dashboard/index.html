@@ -10,7 +10,7 @@
     #remote-video { flex: 1; width: 100%; min-height: 0; background: #000; outline: none; }
     aside { width: 300px; padding: 12px; background: #24272c; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
     #robot-buttons, #control-buttons { display: flex; flex-direction: column; gap: 6px; }
-    #robot-buttons[hidden], #camera-step[hidden], #job-log[hidden] { display: none; }
+    #robot-buttons[hidden], #camera-step[hidden] { display: none; }
     #robot-buttons select { padding: 7px; background: #111; color: #e8eaed; border: 1px solid #555; border-radius: 4px; font-size: 14px; }
     .check { display: flex; gap: 6px; align-items: center; font-size: 13px; }
     #mount-options[hidden] { display: none; }
@@ -19,32 +19,32 @@
     #mount-options select { padding: 6px; background: #111; color: #e8eaed; border: 1px solid #555; border-radius: 4px; }
     #mount-options input[type=text] { width: 100%; box-sizing: border-box; background: #111; color: #e8eaed; border: 1px solid #555; border-radius: 4px; padding: 5px; }
     #mount-options select:disabled { opacity: 0.5; }
+    #activity { margin: 0; padding: 8px; background: #111; font-size: 12px; max-height: 50vh; overflow-y: auto; list-style: none; }
+    #activity li { padding: 2px 0; white-space: pre-wrap; word-break: break-word; }
+    #activity .time { color: #777; margin-right: 6px; }
+    #activity .start { color: #8ab4f8; }
+    #activity .ok { color: #81c995; font-weight: bold; }
+    #activity .error { color: #f28b82; font-weight: bold; }
+    #activity .info { color: #c8cacd; }
+    #activity .agent { color: #fdd663; }
+    #activity details pre { margin: 4px 0 0; padding: 6px; background: #1b1b1b; max-height: 25vh; overflow: auto; }
+    #activity summary { cursor: pointer; color: #c8cacd; }
+    #camera-view { display: flex; flex-direction: column; gap: 6px; }
+    #camera-view select { padding: 6px; background: #111; color: #e8eaed; border: 1px solid #555; border-radius: 4px; }
     .pathrow { display: flex; gap: 6px; margin-bottom: 8px; }
     .pathrow input { flex: 1; min-width: 0; background: #111; color: #e8eaed; border: 1px solid #555; border-radius: 4px; padding: 5px; font-size: 12px; }
     #robot-note { font-size: 12px; color: #c8cacd; }
     #camera-step { display: flex; flex-direction: column; }
-    #job-log { max-height: 30vh; }
     .joint { font-size: 12px; }
     .joint label { display: flex; justify-content: space-between; }
     .joint input { width: 100%; }
     h3 { margin: 12px 0 4px; font-size: 13px; text-transform: uppercase; color: #9aa0a6; }
     button { padding: 8px; border: 0; border-radius: 4px; background: #3b6fd6; color: #fff; cursor: pointer; font-size: 14px; }
     button:disabled { background: #4a4d52; cursor: wait; }
-    #steps { margin: 0; padding: 8px; background: #111; font-size: 12px; max-height: 45vh; overflow-y: auto; list-style: none; }
-    #steps li { padding: 2px 0; }
-    #steps .start { color: #8ab4f8; font-weight: bold; }
-    #steps .ok { color: #81c995; }
-    #steps .error { color: #f28b82; }
     .pick { display: block; padding: 8px; border: 1px dashed #555; border-radius: 4px; font-size: 13px; cursor: pointer; margin-bottom: 6px; }
     .pick input { display: block; margin-top: 4px; font-size: 12px; max-width: 100%; }
     #upload-status { font-size: 12px; color: #c8cacd; margin: 4px 0; white-space: pre-wrap; }
-    #achieved { margin: 0; padding: 8px; background: #111; font-size: 12px; max-height: 20vh; overflow-y: auto; list-style: none; }
-    #achieved li { padding: 2px 0; }
-    #achieved .ok { color: #81c995; }
-    #achieved .error { color: #f28b82; }
-    #achieved .info { color: #c8cacd; }
     .time { color: #6b7075; margin-right: 6px; font-variant-numeric: tabular-nums; }
-    #steps .info { color: #c8cacd; padding-left: 14px; }
     details summary { cursor: pointer; font-size: 12px; color: #9aa0a6; }
     pre { margin: 0; padding: 8px; background: #111; font-size: 11px; white-space: pre-wrap; word-break: break-word; max-height: 40vh; overflow-y: auto; }
   </style>
@@ -83,7 +83,6 @@
       <button id="add-camera">Add the camera to the robot</button>
     </div>
     <div id="upload-status">Pick the robot URDF folder to start.</div>
-    <pre id="job-log" hidden></pre>
     <h3>Control</h3>
     <div id="control-buttons"></div>
     <h3>Joint control</h3>
@@ -94,14 +93,8 @@
     <h3>Session</h3>
     <button id="restart" style="background:#b3402f">Restart simulation</button>
     <button id="exit" style="background:#b3402f">Exit simulation</button>
-    <h3>Achieved so far</h3>
-    <ul id="achieved"><li class="info">Nothing yet.</li></ul>
-    <h3>Agent steps</h3>
-    <ol id="steps"><li class="info">Waiting for an action...</li></ol>
-    <details>
-      <summary>Raw result</summary>
-      <pre id="result">-</pre>
-    </details>
+    <h3>Activity</h3>
+    <ul id="activity"><li class="info placeholder">Nothing yet. What the agents and the sim do shows up here, in order.</li></ul>
   </aside>
   <script type="module" src="/src/main.ts"></script>
 </body>

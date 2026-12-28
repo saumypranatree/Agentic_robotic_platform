@@ -1,6 +1,5 @@
 import { AppStreamer } from '@nvidia/omniverse-webrtc-streaming-library';
 
-const resultEl = document.getElementById('result')!;
 const streamStatusEl = document.getElementById('stream-status')!;
 const robotButtonsEl = document.getElementById('robot-buttons')!;
 const robotNoteEl = document.getElementById('robot-note')!;
@@ -8,40 +7,52 @@ const robotSelectEl = document.getElementById('robot-select') as HTMLSelectEleme
 const jointPanelEl = document.getElementById('joint-panel')!;
 const controlButtonsEl = document.getElementById('control-buttons')!;
 
-const stepsEl = document.getElementById('steps')!;
-const achievedEl = document.getElementById('achieved')!;
+const activityEl = document.getElementById('activity')!;
 let lastStepId = 0;
 
-function stepItem(status: string, time: string, text: string): HTMLLIElement {
+const nowTime = (): string => new Date().toLocaleTimeString([], { hour12: false });
+
+// One log for everything: the sim's steps, the agents' own lines, and the raw result of each action.
+function addEntry(entry: HTMLElement): void {
+  if (activityEl.children.length === 1 && activityEl.firstElementChild!.classList.contains('placeholder')) activityEl.replaceChildren();
+  const stick = activityEl.scrollTop + activityEl.clientHeight >= activityEl.scrollHeight - 30; // keep following unless scrolled up
+  activityEl.appendChild(entry);
+  if (stick) activityEl.scrollTop = activityEl.scrollHeight;
+}
+
+function logLine(status: string, text: string, time: string = nowTime()): void {
   const li = document.createElement('li');
   li.className = status;
   const t = document.createElement('span');
   t.className = 'time';
   t.textContent = time;
   li.append(t, text);
-  return li;
+  addEntry(li);
+}
+
+// The raw result of an action, folded away under its label.
+function logResult(label: string, result: unknown): void {
+  const li = document.createElement('li');
+  const details = document.createElement('details');
+  const summary = document.createElement('summary');
+  summary.textContent = `${label}: raw result`;
+  const pre = document.createElement('pre');
+  pre.textContent = JSON.stringify(result, null, 2);
+  details.append(summary, pre);
+  li.appendChild(details);
+  addEntry(li);
 }
 
 // Show what the session is doing, step by step -- for actions started here
-// and for actions started by an agent over MCP (both go through the bridge).
+// and for actions started by an agent (all go through the bridge).
 async function pollSteps(): Promise<void> {
   try {
     const { steps } = await (await fetch(`/steps?since=${lastStepId}`)).json();
-    if (!steps.length) return;
-    if (lastStepId === 0) {
-      stepsEl.replaceChildren();
-      achievedEl.replaceChildren();
-    }
     for (const s of steps) {
-      const time = new Date(s.t * 1000).toLocaleTimeString([], { hour12: false });
       const mark = { start: '\u25B6 ', ok: '\u2714 ', error: '\u2716 ', info: '' }[s.status as string] ?? '';
-      stepsEl.appendChild(stepItem(s.status, time, mark + s.message));
-      // Only the bridge logs ok/error, once per finished action: that is what the agent has achieved.
-      if (s.status === 'ok' || s.status === 'error') achievedEl.appendChild(stepItem(s.status, time, mark + s.message));
+      logLine(s.status, mark + s.message, new Date(s.t * 1000).toLocaleTimeString([], { hour12: false }));
       lastStepId = s.id;
     }
-    achievedEl.scrollTop = achievedEl.scrollHeight;
-    stepsEl.scrollTop = stepsEl.scrollHeight;
   } catch {
     // bridge restarting -- ids start over on the next session
     lastStepId = 0;
@@ -65,13 +76,13 @@ async function call(action: string, args: Record<string, unknown> = {}): Promise
 async function run(label: string, action: string, args: Record<string, unknown> = {}): Promise<any> {
   if (busy) return;
   setBusy(true);
-  resultEl.textContent = `${label}...`;
+  logLine('info', `${label}...`);
   try {
     const result = await call(action, args);
-    resultEl.textContent = `${label}\n` + JSON.stringify(result, null, 2);
+    logResult(label, result);
     return result;
   } catch (err) {
-    resultEl.textContent = `${label} failed: ${err}`;
+    logLine('error', `${label} failed: ${err}`);
   } finally {
     setBusy(false);
     await refreshRobots();
@@ -89,7 +100,7 @@ function button(parent: HTMLElement, label: string, onClick: () => void): void {
 async function testMove(robot: string): Promise<void> {
   const state = await call('get_joint_state', { robot });
   if (state.error) {
-    resultEl.textContent = JSON.stringify(state, null, 2);
+    logResult('Test move', state);
     return;
   }
   // Nudge revolute joints only; a prismatic joint (gripper) would jump 0.3 m.
@@ -135,8 +146,34 @@ async function renderJointPanel(robot: string | undefined): Promise<void> {
   });
 }
 
+let shownRobots = '';
+
+// Looking through the robot's camera: any camera the robot carries (a camera prim in its USD, or a camera device
+// that was attached to it). With several camera prims there is a list to choose from.
+async function cameraControls(robot: string): Promise<void> {
+  const info = await call('camera_info', { robot });
+  if (!info.has_camera) return;
+  const wrap = document.createElement('div');
+  wrap.id = 'camera-view';
+  const prims = (info.camera_prims as string[]) ?? [];
+  let choice: HTMLSelectElement | undefined;
+  if (prims.length > 1) {
+    choice = document.createElement('select');
+    for (const p of prims) choice.appendChild(new Option(p.split('/').slice(-2).join('/'), p));
+    wrap.appendChild(choice);
+  }
+  button(wrap, 'View camera', async () => {
+    const result = await run('View camera', 'view_camera', { robot, ...(choice ? { camera: choice.value } : {}) });
+    if (result?.error) logLine('error', result.error);
+    for (const note of (result?.notes as string[]) ?? []) logLine('info', note);
+  });
+  button(wrap, 'Back to normal view', () => run('Back to normal view', 'view_reset'));
+  controlButtonsEl.appendChild(wrap);
+}
+
 async function refreshRobots(): Promise<void> {
   const { onboarded } = await call('list_robots');
+  shownRobots = (onboarded as string[]).join(',');
   robotButtonsEl.hidden = onboarded.length > 0;
   robotNoteEl.textContent = onboarded.length
     ? `${onboarded[0]} is on the table. Use Restart simulation to pick a different robot.`
@@ -146,6 +183,7 @@ async function refreshRobots(): Promise<void> {
     button(controlButtonsEl, `Check physics ${robot}`, () => run(`Check physics ${robot}`, 'check_physics', { robot }));
     button(controlButtonsEl, `Home ${robot}`, () => run(`Home ${robot}`, 'home', { robot }));
     button(controlButtonsEl, `Test move ${robot}`, () => testMove(robot));
+    await cameraControls(robot);
   }
   if (!onboarded.length) controlButtonsEl.textContent = 'Add a robot first.';
   await renderJointPanel(onboarded[0]);
@@ -170,7 +208,7 @@ document.getElementById('restart')!.onclick = async () => {
   // `shutdown` exits Isaac Sim; docker-compose's restart policy starts a
   // fresh one. Wait until the new bridge answers, then reload the page.
   setBusy(true);
-  resultEl.textContent = 'Restarting Isaac Sim... (takes a minute or two)';
+  logLine('info', 'Restarting Isaac Sim... (takes a minute or two)');
   await call('shutdown').catch(() => {});
   await new Promise((r) => setTimeout(r, 5000));
   for (;;) {
@@ -198,9 +236,9 @@ exitBtn.onclick = async () => {
   }
   window.clearTimeout(exitArmed);
   setBusy(true);
-  resultEl.textContent = 'Closing Isaac Sim...';
+  logLine('info', 'Closing Isaac Sim...');
   await call('exit').catch(() => {});
-  resultEl.textContent = 'Isaac Sim stopped. Start it again with `docker compose up`.';
+  logLine('info', 'Isaac Sim stopped. Start it again with `docker compose up`.');
 };
 
 function connectStream(): void {
@@ -247,7 +285,6 @@ const cameraStepEl = document.getElementById('camera-step')!;
 const cameraUsdEl = document.getElementById('camera-usd') as HTMLInputElement;
 const cameraUrdfEl = document.getElementById('camera-urdf') as HTMLInputElement;
 const uploadStatusEl = document.getElementById('upload-status')!;
-const jobLogEl = document.getElementById('job-log')!;
 let uploadId: string | undefined;
 let stagedCamera: { path: string; kind: string } | undefined;
 const mountOptionsEl = document.getElementById('mount-options')!;
@@ -317,7 +354,6 @@ async function uploadRobot(): Promise<void> {
   const folder = Array.from(robotFolderEl.files ?? []);
   if (!folder.length || jobRunning) return;
   cameraStepEl.hidden = true;
-  jobLogEl.hidden = true;
   setBusy(true);
   try {
     const id = `u${Date.now().toString(36)}`;
@@ -406,13 +442,18 @@ async function uploadCameraAndStart(files: File[], kind: 'usd' | 'urdf'): Promis
 function followJob(jobId: string): void {
   jobRunning = true;
   setUploadInputs(false);
-  jobLogEl.hidden = false;
+  let shown = 0; // agent log lines already in the activity list
   const timer = window.setInterval(async () => {
     try {
       const job = await call('job_status', { job_id: jobId });
       if (job.error) throw new Error(job.error);
-      jobLogEl.textContent = (job.log as string[]).join('\n');
-      jobLogEl.scrollTop = jobLogEl.scrollHeight;
+      const lines = job.log as string[];
+      if (lines.length < shown) shown = 0; // the log is a tail: start over if it rotated
+      for (const line of lines.slice(shown)) logLine('agent', line, '');
+      shown = lines.length;
+      // The robot is added to the sim in the middle of the job: show its controls as soon as it is there.
+      const { onboarded } = await call('list_robots');
+      if ((onboarded as string[]).join(',') !== shownRobots) await refreshRobots();
       if (job.status === 'queued' || job.status === 'running') {
         uploadStatusEl.textContent = job.status === 'queued'
           ? 'Waiting for the agent watcher (is agent-robo-start running it?)...'
@@ -465,7 +506,6 @@ function pathButton(inputEl: HTMLInputElement, go: (path: string) => Promise<voi
 
 pathButton(document.getElementById('robot-path') as HTMLInputElement, async (path) => {
   cameraStepEl.hidden = true;
-  jobLogEl.hidden = true;
   uploadStatusEl.textContent = 'Reading the folder...';
   const got = await call('import_path', { path, kind: 'robot' });
   if (got.error) {

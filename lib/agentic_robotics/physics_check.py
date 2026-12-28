@@ -169,13 +169,13 @@ def _joint_info(root, UsdPhysics, Usd, issues):
     }
 
 
-def _own_range(body, body_paths, UsdGeom, Usd, Gf, frame):
-    """Box of the geometry that belongs to this link (not its child links'), in the local frame of the prim
-    `frame`, or None. A fixed frame makes the box independent of the arm's pose."""
+def _gprim_boxes(body, body_paths, UsdGeom, Usd, Gf, frame):
+    """(prim, box) for every piece of geometry that belongs to this link (not its child links'), each box in the
+    local frame of the prim `frame`. A fixed frame makes the boxes independent of the arm's pose."""
     cache = UsdGeom.BBoxCache(Usd.TimeCode.Default(), [UsdGeom.Tokens.default_, UsdGeom.Tokens.render])
     to_frame = UsdGeom.XformCache().GetLocalToWorldTransform(frame).GetInverse()
-    box = None
     body_path = str(body.GetPath())
+    out = []
     it = iter(Usd.PrimRange(body, Usd.TraverseInstanceProxies()))
     for prim in it:
         if str(prim.GetPath()) != body_path and str(prim.GetPath()) in body_paths:
@@ -189,7 +189,15 @@ def _own_range(body, body_paths, UsdGeom, Usd, Gf, frame):
             r = Gf.Range3d()
             for i in range(8):
                 r.UnionWith(m.Transform(world.GetRange().GetCorner(i)))
-            box = r if box is None else box.UnionWith(r) or box
+            out.append((prim, r))
+    return out
+
+
+def _own_range(body, body_paths, UsdGeom, Usd, Gf, frame):
+    """Box of the geometry that belongs to this link, in the local frame of `frame`, or None."""
+    box = None
+    for _, r in _gprim_boxes(body, body_paths, UsdGeom, Usd, Gf, frame):
+        box = r if box is None else box.UnionWith(r) or box
     return box
 
 

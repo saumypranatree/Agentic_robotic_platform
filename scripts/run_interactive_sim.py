@@ -42,7 +42,7 @@ from agentic_robotics.onboarding import onboard_robot  # noqa: E402
 from agentic_robotics.report import write_report  # noqa: E402
 from agentic_robotics.robot_registry import BUILTIN_KEYS, ROBOTS, get_robot, load_custom_robots  # noqa: E402
 from agentic_robotics.physics_check import check_robot_physics  # noqa: E402
-from agentic_robotics import agent_loop, jobs, motion_check, robot_build  # noqa: E402
+from agentic_robotics import agent_loop, camera_view, jobs, motion_check, robot_build  # noqa: E402
 from agentic_robotics.stability_check import check_robot_stability  # noqa: E402
 from agentic_robotics.scene import TABLE_PATH, build_environment, table_mount_position  # noqa: E402
 from isaacsim.core.utils.stage import get_current_stage  # noqa: E402
@@ -129,6 +129,30 @@ def _home(robot: str, duration_s: float = 2.0) -> dict:
     if entry is None:
         return {"error": f"'{robot}' has not been onboarded yet in this session. Call onboard_robot first."}
     return entry.controller.home(duration_s=duration_s)
+
+
+def _camera_info(robot: str) -> dict:
+    """Does this onboarded robot carry a camera, and which camera prims does it have?"""
+    if _require_onboarded(robot) is None:
+        return {"error": f"'{robot}' has not been onboarded yet in this session. Call onboard_robot first."}
+    return camera_view.info(get_current_stage(), get_robot(robot).mount_prim)
+
+
+def _view_camera(robot: str, camera: str | None = None) -> dict:
+    """Make the streamed viewport look through the robot's camera."""
+    if _require_onboarded(robot) is None:
+        return {"error": f"'{robot}' has not been onboarded yet in this session. Call onboard_robot first."}
+    found = camera_view.view_path(get_current_stage(), get_robot(robot).mount_prim, camera)
+    if "error" in found:
+        return found
+    found["viewport_camera"] = camera_view.show(found["camera"])
+    found["pose"] = camera_view.pose(get_current_stage(), found["camera"])
+    step(f"Viewing through {found['camera']}" + ("".join(f"; {n}" for n in found["notes"])))
+    return found
+
+
+def _view_reset() -> dict:
+    return {"camera": camera_view.reset_view()}
 
 
 def _test_move(robot: str) -> dict:
@@ -295,6 +319,9 @@ for name, fn in {
     "build_robot": _build_robot,
     "import_path": _import_path,
     "test_move": _test_move,
+    "camera_info": _camera_info,
+    "view_camera": _view_camera,
+    "view_reset": _view_reset,
     "submit_job": _submit_job,
     "job_status": _job_status,
     "shutdown": _shutdown,
