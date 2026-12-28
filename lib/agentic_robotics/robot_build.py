@@ -1,0 +1,244 @@
+"""Build a registered, simulation-ready robot from an uploaded URDF folder,
+optionally with a camera USD fixed to the end effector.
+
+Two layers so most of it is testable without Isaac Sim:
+  prepare_variant()    pure Python: copy sources, edit the URDF with the
+                       attach-device-to-robot skill's script, build the RobotSpec.
+  import_and_attach()  needs Isaac Sim: URDF -> USD, reference the camera USD
+                       onto the mount link, verify, register.
+Both are deterministic. An agent (or the dashboard button) chooses the inputs;
+nothing here asks a model to edit a file.
+"""
+from __future__ import annotations
+
+import re
+import shutil
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+from . import upload
+from .upload import open_permissions
+from .robot_import import UrdfError, camera_wrapper_urdf, inspect_urdf, spec_from_urdf
+from .robot_registry import (
+    BUILTIN_KEYS, CUSTOM_DIR, REPO_ROOT, RobotSpec, register_robot, save_custom_robot,
+)
+from .steplog import step
+
+ATTACH_SCRIPT = REPO_ROOT / "skills" / "attach-device-to-robot" / "scripts" / "attach_device_urdf.py"
+CAMERA_PREFIX = "cam_"
+CAMERA_LINK = "camera_mount"
+_KEY_RE = re.compile(r"^[a-z][a-z0-9_]{1,30}$")
+USD_EXT = (".usd", ".usda", ".usdc", ".usdz")
+
+
+class BuildError(ValueError):
+    """The robot cannot be built; the message says what to change."""
+
+
+def find_files(upload_id: str, ext: tuple, root: Path = upload.UPLOAD_ROOT) -> list[str]:
+    return [f for f in upload.list_files(upload_id, root) if f.lower().endswith(ext)]
+
+
+def inspect_upload(upload_id: str, urdf: str | None = None, root: Path = upload.UPLOAD_ROOT) -> dict:
+    """What the dashboard shows after an upload: the URDF's links and joints,
+    the detected end effector, and any camera USD files that came with it."""
+    try:
+        urdfs = find_files(upload_id, (".urdf",), root)
+    except upload.UploadError as exc:
+        raise BuildError(str(exc)) from None
+    if not urdfs:
+        raise BuildError("no .urdf file in the upload (xacro must be expanded to .urdf first)")
+    if urdf is None:
+        if len(urdfs) > 1:
+            raise BuildError(f"several URDF files found, say which one: {urdfs}")
+        urdf = urdfs[0]
+    elif urdf not in urdfs:
+        raise BuildError(f"{urdf!r} is not in the upload; found {urdfs}")
+    try:
+        info = inspect_urdf(upload.upload_dir(upload_id, root) / urdf)
+    except UrdfError as exc:
+        raise BuildError(str(exc)) from None
+    info["urdf"] = urdf
+    info["camera_usd_candidates"] = find_files(upload_id, USD_EXT, root)
+    info["suggested_key"] = re.sub(r"[^a-z0-9]+", "_", (info.get("robot") or "robot").lower()).strip("_")[:30] or "robot"
+    return info
+
+
+def _check_mesh_files(urdf_path: Path, robot_root: Path) -> list[str]:
+    """Meshes the URDF names but the upload does not contain. package://,
+    absolute paths and paths that leave the robot folder cannot be resolved
+    from an upload, so they are reported too."""
+    problems = []
+    root = robot_root.resolve()
+    for mesh in ET.parse(urdf_path).getroot().iter("mesh"):
+        fn = mesh.get("filename", "")
+        if fn.startswith(("package://", "file://")) or fn.startswith("/"):
+            problems.append(f"{fn} (use a path relative to the URDF)")
+            continue
+        target = (urdf_path.parent / fn).resolve()
+        if not target.is_relative_to(root):
+            problems.append(f"{fn} (leaves the robot folder)")
+        elif not target.is_file():
+            problems.append(f"{fn} (missing from the upload)")
+    return problems
+
+
+def prepare_variant(
+    upload_id: str,
+    key: str,
+    display_name: str,
+    mount_link: str,
+    urdf: str | None = None,
+    camera_usd: str | None = None,
+    replace_gripper: bool = False,
+    xyz: str = "0 0 0",
+    rpy: str = "0 0 0",
+    upload_root: Path = upload.UPLOAD_ROOT,
+    custom_dir: Path = CUSTOM_DIR,
+) -> dict:
+    """Copy the sources next to the output, edit the URDF, build the RobotSpec.
+    Nothing is registered yet."""
+    if not _KEY_RE.match(key or ""):
+        raise BuildError("robot key must be lowercase letters, digits and _, starting with a letter (2-31 characters)")
+    if key in BUILTIN_KEYS:
+        raise BuildError(f"'{key}' is a built-in robot; choose another key")
+    info = inspect_upload(upload_id, urdf, upload_root)
+    urdf = info["urdf"]
+    if mount_link not in info["links"]:
+        raise BuildError(f"mount link '{mount_link}' is not in the URDF; links: {info['links']}")
+    if replace_gripper and not camera_usd:
+        raise BuildError("'replace gripper' only applies when a camera is attached")
+    if replace_gripper and not info["gripper_links"]:
+        raise BuildError("no gripper detected in this URDF, so there is nothing to replace")
+    if camera_usd and not camera_usd.lower().endswith(USD_EXT):
+        raise BuildError(f"camera file must be one of {USD_EXT}")
+    if camera_usd and camera_usd not in info["camera_usd_candidates"]:
+        raise BuildError(f"camera file {camera_usd!r} is not in the upload")
+
+    base = upload.upload_dir(upload_id, upload_root)
+    src_urdf = base / urdf
+    parts = Path(urdf).parts
+    # The selected robot folder (first path part) holds the URDF and its meshes,
+    # which are often sibling folders (urdf/ and meshes/); a bare upload is the root itself.
+    robot_root = base / parts[0] if len(parts) > 1 else base
+    rel_in_root = Path(*parts[1:]) if len(parts) > 1 else Path(parts[0])
+    missing = _check_mesh_files(src_urdf, robot_root)
+    if missing:
+        raise BuildError("the URDF refers to meshes that cannot be found:\n  " + "\n  ".join(missing[:8])
+                         + ("\n  ..." if len(missing) > 8 else ""))
+
+    out = custom_dir / key
+    if out.exists():
+        shutil.rmtree(out)  # rebuilding the same key replaces it
+    src_dir = out / "urdf"
+    shutil.copytree(robot_root, src_dir, ignore=shutil.ignore_patterns(*[f"*{e}" for e in USD_EXT]))
+    base_urdf = src_dir / rel_in_root
+    step(f"Copied {upload_id}/{urdf} and its meshes to {src_dir}")
+
+    variant = base_urdf
+    camera_link = None
+    if camera_usd:
+        cam_dst = out / "camera"
+        shutil.copytree((upload.upload_dir(upload_id, upload_root) / camera_usd).parent, cam_dst)
+        camera_rel = f"camera/{Path(camera_usd).name}"
+        wrapper = camera_wrapper_urdf(out / "camera_wrapper.urdf", CAMERA_LINK)
+        variant = base_urdf.with_name(f"{base_urdf.stem}_{key}_cam.urdf")  # same folder: relative mesh paths must still resolve
+        cmd = [sys.executable, str(ATTACH_SCRIPT), "--base", str(base_urdf), "--device", str(wrapper),
+               "--parent", mount_link, "--xyz", xyz, "--rpy", rpy, "--prefix", CAMERA_PREFIX, "--out", str(variant)]
+        if replace_gripper:
+            for g in _gripper_roots(info):
+                cmd += ["--remove-subtree", g]
+        done = subprocess.run(cmd, capture_output=True, text=True)
+        if done.returncode != 0:
+            raise BuildError("attaching the camera frame failed: " + (done.stderr or done.stdout).strip()[-400:])
+        camera_link = CAMERA_PREFIX + CAMERA_LINK
+        step(f"Fixed camera frame '{camera_link}' to {mount_link}"
+             + (" (gripper removed)" if replace_gripper else ""))
+    else:
+        camera_rel = None
+
+    spec, warnings = spec_from_urdf(variant, key, display_name, usd_path=out / f"{key}.usd")
+    step(f"Spec from URDF: {spec.num_dof} joints ({', '.join(spec.joint_names)})")
+    for w in warnings:
+        step(f"Warning: {w}", "info")
+    return {"spec": spec, "warnings": warnings, "variant_urdf": str(variant), "camera_link": camera_link,
+            "camera_rel": camera_rel, "out_dir": str(out), "removed_gripper": replace_gripper}
+
+
+def _gripper_roots(info: dict) -> list[str]:
+    """Top-most gripper links: finger leaves are removed one subtree each."""
+    return list(info["gripper_links"])
+
+
+def import_and_attach(prepared: dict) -> dict:
+    """USD half: needs Isaac Sim (omni.kit and pxr)."""
+    from pxr import Sdf, Usd, UsdGeom, UsdPhysics
+
+    from .onboarding import _import_from_urdf
+
+    spec: RobotSpec = prepared["spec"]
+    step("Importing the URDF to USD (slow, one time)")
+    usd_path = Path(_import_from_urdf(spec))
+    report = {"usd_path": str(usd_path), "camera_attached": False, "warnings": list(prepared["warnings"])}
+
+    stage = Usd.Stage.Open(str(usd_path))
+    joints = [p for p in stage.Traverse() if p.IsA(UsdPhysics.RevoluteJoint) or p.IsA(UsdPhysics.PrismaticJoint)]
+    report["usd_joint_count"] = len(joints)
+    if len(joints) != spec.num_dof:
+        raise BuildError(f"USD has {len(joints)} movable joints but the URDF spec has {spec.num_dof}; "
+                         "the import changed the robot, so it was not registered")
+
+    if prepared["camera_link"]:
+        link = next((p for p in stage.Traverse() if p.GetName() == prepared["camera_link"]), None)
+        if link is None:
+            raise BuildError(f"the imported USD has no link named '{prepared['camera_link']}' "
+                             "(the importer dropped the camera frame)")
+        cam_path = Path(prepared["out_dir"]) / prepared["camera_rel"]
+        cam_stage = Usd.Stage.Open(str(cam_path))
+        cam_default = cam_stage.GetDefaultPrim()
+        if not cam_default:
+            raise BuildError(f"{cam_path.name} has no default prim; set one in the camera USD")
+        child = stage.DefinePrim(link.GetPath().AppendChild("camera_asset"), "Xform")
+        child.GetReferences().AddReference("./" + prepared["camera_rel"])
+        # Units: scale the camera asset if its stage is not in the robot's units.
+        mpu_robot, mpu_cam = UsdGeom.GetStageMetersPerUnit(stage), UsdGeom.GetStageMetersPerUnit(cam_stage)
+        if abs(mpu_robot - mpu_cam) > 1e-9:
+            factor = mpu_cam / mpu_robot
+            UsdGeom.XformCommonAPI(child).SetScale((factor, factor, factor))
+            report["warnings"].append(f"camera USD uses {mpu_cam} m/unit, robot {mpu_robot}: scaled by {factor:g}")
+        if UsdGeom.GetStageUpAxis(stage) != UsdGeom.GetStageUpAxis(cam_stage):
+            report["warnings"].append("camera USD and robot USD have different up axes: check the camera orientation")
+        # The camera is payload, not a robot part: strip physics so it cannot add bodies or roots.
+        stripped = 0
+        for prim in Usd.PrimRange(child):
+            for api in (UsdPhysics.RigidBodyAPI, UsdPhysics.ArticulationRootAPI, UsdPhysics.CollisionAPI):
+                if prim.HasAPI(api):
+                    prim.RemoveAPI(api)
+                    stripped += 1
+        n_cam_prims = sum(1 for _ in Usd.PrimRange(child))
+        if n_cam_prims < 2:
+            raise BuildError("the camera USD referenced nothing (is its default prim empty?)")
+        stage.GetRootLayer().Save()
+        report.update(camera_attached=True, camera_prim=str(child.GetPath()), camera_prims=n_cam_prims,
+                      physics_stripped=stripped)
+        step(f"Camera attached at {child.GetPath()} ({n_cam_prims} prims, {stripped} physics APIs removed)")
+
+    register_robot(spec)
+    save_custom_robot(spec)
+    open_permissions(Path(prepared["out_dir"]))
+    report["robot"] = spec.key
+    report["joints"] = list(spec.joint_names)
+    step(f"Registered '{spec.key}' ({spec.display_name})", "ok")
+    return report
+
+
+def build_robot(**kwargs) -> dict:
+    """prepare_variant + import_and_attach. Raises BuildError with a message the
+    dashboard can show; any other exception is a bug."""
+    prepared = prepare_variant(**kwargs)
+    report = import_and_attach(prepared)
+    report["variant_urdf"] = prepared["variant_urdf"]
+    report["removed_gripper"] = prepared["removed_gripper"]
+    return report

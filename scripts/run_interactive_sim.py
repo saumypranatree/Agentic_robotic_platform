@@ -39,14 +39,16 @@ from agentic_robotics import scene_ops  # noqa: E402
 from agentic_robotics.controller import ArmController  # noqa: E402
 from agentic_robotics.onboarding import onboard_robot  # noqa: E402
 from agentic_robotics.report import write_report  # noqa: E402
-from agentic_robotics.robot_registry import ROBOTS, get_robot  # noqa: E402
+from agentic_robotics.robot_registry import BUILTIN_KEYS, ROBOTS, get_robot, load_custom_robots  # noqa: E402
 from agentic_robotics.physics_check import check_robot_physics  # noqa: E402
+from agentic_robotics import robot_build  # noqa: E402
 from agentic_robotics.stability_check import check_robot_stability  # noqa: E402
 from agentic_robotics.scene import TABLE_PATH, build_environment, table_mount_position  # noqa: E402
 from isaacsim.core.utils.stage import get_current_stage  # noqa: E402
 from agentic_robotics.sim_bridge import BridgeServer  # noqa: E402
 from agentic_robotics.steplog import step  # noqa: E402
 
+load_custom_robots()  # robots built from uploads in earlier sessions
 world = World(stage_units_in_meters=1.0)
 world.scene.add_default_ground_plane()
 
@@ -84,7 +86,12 @@ def _onboard_robot(robot: str, position=None) -> dict:
 
 
 def _list_robots() -> dict:
-    return {"known": sorted(ROBOTS), "onboarded": sorted(onboarded)}
+    return {
+        "known": sorted(ROBOTS),
+        "robots": [{"key": k, "display_name": ROBOTS[k].display_name, "num_dof": ROBOTS[k].num_dof,
+                    "custom": k not in BUILTIN_KEYS} for k in sorted(ROBOTS)],
+        "onboarded": sorted(onboarded),
+    }
 
 
 def _add_asset(source: str, prim_path: str, position=(0.0, 0.0, 0.0),
@@ -156,6 +163,28 @@ def _check_stability(robot: str) -> dict:
     return result
 
 
+def _inspect_upload(upload_id: str, urdf: str | None = None) -> dict:
+    try:
+        return robot_build.inspect_upload(upload_id, urdf)
+    except robot_build.BuildError as exc:
+        return {"error": str(exc)}
+
+
+def _build_robot(upload_id: str, key: str, display_name: str, mount_link: str, urdf: str | None = None,
+                 camera_usd: str | None = None, replace_gripper: bool = False,
+                 xyz: str = "0 0 0", rpy: str = "0 0 0") -> dict:
+    """URDF upload (+ camera USD) -> registered robot with a final USD. Refuses
+    to overwrite a robot that is on the stage right now."""
+    if key in onboarded:
+        return {"error": f"'{key}' is on the stage now; restart the simulation before rebuilding it"}
+    try:
+        return robot_build.build_robot(upload_id=upload_id, key=key, display_name=display_name,
+                                       mount_link=mount_link, urdf=urdf, camera_usd=camera_usd,
+                                       replace_gripper=replace_gripper, xyz=xyz, rpy=rpy)
+    except (robot_build.BuildError, robot_build.UrdfError) as exc:
+        return {"error": str(exc)}
+
+
 def _shutdown() -> dict:
     """Restart: exit non-zero so docker-compose's on-failure policy relaunches us."""
     global running, exit_code
@@ -185,6 +214,8 @@ for name, fn in {
     "get_scene_state": _get_scene_state,
     "check_physics": _check_physics,
     "check_stability": _check_stability,
+    "inspect_upload": _inspect_upload,
+    "build_robot": _build_robot,
     "shutdown": _shutdown,
     "exit": _exit,
 }.items():

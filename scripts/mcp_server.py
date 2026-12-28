@@ -14,7 +14,9 @@ Register with Claude Code via .mcp.json (project root):
 import json
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
+import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -136,6 +138,74 @@ def get_scene_state() -> dict:
 def shutdown_sim() -> dict:
     """Restart the Isaac Sim session: it exits and Docker starts a fresh one with an empty scene (takes a minute or two)."""
     return _post("shutdown", {})
+
+
+def _upload_file(upload_id: str, rel: str, path: Path) -> str | None:
+    query = urllib.parse.urlencode({"upload": upload_id, "path": rel})
+    request = urllib.request.Request(f"{BRIDGE_URL}/upload?{query}", data=path.read_bytes(), method="POST")
+    try:
+        with urllib.request.urlopen(request, timeout=120):
+            return None
+    except urllib.error.HTTPError as exc:
+        return json.loads(exc.read() or b"{}").get("error", f"HTTP {exc.code}")
+    except (urllib.error.URLError, ConnectionRefusedError):
+        return NOT_RUNNING["error"]
+
+
+@mcp.tool()
+def upload_robot_folder(folder: str, camera_usd: str | None = None) -> dict:
+    """Upload a robot folder (URDF + meshes) from this machine, and optionally one camera USD file, to the sim.
+    Returns an upload_id for inspect_upload and build_robot. The sim applies its own limits (file types, sizes,
+    paths); files it refuses are listed under 'refused'. Only .urdf, mesh, image and .usd files are sent."""
+    from agentic_robotics.upload import ALLOWED_EXT, MAX_FILE_BYTES
+
+    root = Path(folder).expanduser().resolve()
+    if not root.is_dir():
+        return {"error": f"{folder} is not a folder"}
+    upload_id = "m" + uuid.uuid4().hex[:12]
+    sent, refused = 0, []
+    for f in sorted(root.rglob("*")):
+        if f.is_symlink() or not f.is_file():
+            continue
+        if f.suffix.lower() not in ALLOWED_EXT or f.stat().st_size > MAX_FILE_BYTES:
+            continue
+        error = _upload_file(upload_id, f"{root.name}/{f.relative_to(root).as_posix()}", f)
+        if error == NOT_RUNNING["error"]:
+            return NOT_RUNNING
+        if error:
+            refused.append({"file": f.relative_to(root).as_posix(), "reason": error})
+        else:
+            sent += 1
+    result = {"upload_id": upload_id, "robot_files_sent": sent, "refused": refused}
+    if camera_usd:
+        cam = Path(camera_usd).expanduser().resolve()
+        if not cam.is_file():
+            return {**result, "error": f"{camera_usd} is not a file"}
+        error = _upload_file(upload_id, f"camera/{cam.name}", cam)
+        result["camera"] = None if error else f"camera/{cam.name}"
+        if error:
+            result["camera_error"] = error
+    return result
+
+
+@mcp.tool()
+def inspect_upload(upload_id: str) -> dict:
+    """Read an uploaded robot: its links, joints, the detected end-effector link, gripper links, warnings and
+    camera USD candidates. Call this before build_robot to choose mount_link."""
+    return _post("inspect_upload", {"upload_id": upload_id})
+
+
+@mcp.tool()
+def build_robot(upload_id: str, key: str, mount_link: str, display_name: str | None = None,
+                camera_usd: str | None = None, replace_gripper: bool = False,
+                xyz: str = "0 0 0", rpy: str = "0 0 0") -> dict:
+    """Build a robot from an upload: edit the URDF (add the camera frame at mount_link, optionally removing the
+    gripper), import it to USD, attach the camera USD, and register it as a robot called `key` (lowercase letters,
+    digits, _ and -). Returns the final USD path; then use onboard_robot(key) to put it on the table. xyz is metres
+    and rpy radians, in the mount link's frame. Errors say what to fix (missing meshes, unknown link, ...)."""
+    return _post("build_robot", {"upload_id": upload_id, "key": key, "display_name": display_name or key,
+                                 "mount_link": mount_link, "camera_usd": camera_usd,
+                                 "replace_gripper": replace_gripper, "xyz": xyz, "rpy": rpy})
 
 
 @mcp.tool()

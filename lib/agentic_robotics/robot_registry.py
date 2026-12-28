@@ -5,7 +5,8 @@ to the onboarding, controller, or scene code. Joint limits below are read from
 each robot's own URDF; payload figures that are vendor-quoted rather than
 measured locally are marked as such.
 """
-from dataclasses import dataclass, field, replace
+import json
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -76,7 +77,7 @@ SO101 = RobotSpec(
 
 REBOT_RS = RobotSpec(
     key="rebot_rs",
-    display_name="Seeed reBot Arm B601 (RS)",
+    display_name="Seeed reBot Arm B601 (RS) with OAK camera",
     urdf_path=MODELS_DIR / "rebot_rs" / "urdf" / "ReBot_Arm_RS.urdf",
     usd_path=USD_DIR / "rebot_rs" / "ReBot_Arm_RS_oak4d_D.usd",
     mount_prim="/World/RebotRS",
@@ -116,7 +117,7 @@ REBOT_RS = RobotSpec(
 REBOT_RS_NEW = replace(
     REBOT_RS,
     key="rebot_rs_new",
-    display_name="Seeed reBot Arm B601 (RS, new USD)",
+    display_name="Seeed reBot Arm B601 (RS)",
     usd_path=USD_DIR / "rebot_rs_new" / "ReBot_Arm_RS.usd",
     mount_prim="/World/RebotRSNew",
     # Gripper limits are from the USD (and the URDF: effort 500, velocity 10). Which
@@ -131,6 +132,54 @@ REBOT_RS_NEW = replace(
 )
 
 ROBOTS = {spec.key: spec for spec in (SO101, REBOT_RS, REBOT_RS_NEW)}
+
+
+BUILTIN_KEYS = frozenset(ROBOTS)
+CUSTOM_DIR = USD_DIR / "custom"
+
+
+def spec_to_dict(spec: RobotSpec) -> dict:
+    d = asdict(spec)
+    d["urdf_path"] = str(spec.urdf_path) if spec.urdf_path else None
+    d["usd_path"] = str(spec.usd_path) if spec.usd_path else None
+    return d
+
+
+def spec_from_dict(d: dict) -> RobotSpec:
+    d = dict(d)
+    d["joints"] = tuple(JointSpec(**j) for j in d["joints"])
+    d["home_position"] = tuple(d["home_position"])
+    for k in ("urdf_path", "usd_path"):
+        d[k] = Path(d[k]) if d.get(k) else None
+    return RobotSpec(**d)
+
+
+def register_robot(spec: RobotSpec) -> None:
+    """Add a runtime robot. Built-in robots can never be replaced; a custom
+    robot can be re-registered (for example after a rebuild)."""
+    if spec.key in BUILTIN_KEYS:
+        raise ValueError(f"'{spec.key}' is a built-in robot and cannot be replaced")
+    ROBOTS[spec.key] = spec
+
+
+def save_custom_robot(spec: RobotSpec) -> Path:
+    path = CUSTOM_DIR / spec.key / "spec.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(spec_to_dict(spec), indent=1))
+    return path
+
+
+def load_custom_robots() -> list[str]:
+    """Register every robot saved under usd/robots/custom/*/spec.json. A broken
+    file is skipped (and named in the result) so one bad upload cannot stop the sim."""
+    loaded = []
+    for f in sorted(CUSTOM_DIR.glob("*/spec.json")):
+        try:
+            register_robot(spec_from_dict(json.loads(f.read_text())))
+            loaded.append(f.parent.name)
+        except Exception as exc:  # noqa: BLE001 -- see docstring
+            print(f"[robot_registry] skipped {f}: {exc}")
+    return loaded
 
 
 def get_robot(key: str) -> RobotSpec:

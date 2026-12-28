@@ -180,3 +180,7 @@ Add a `RobotSpec` to `lib/agentic_robotics/robot_registry.py` (joint names, limi
 ## Attaching a device to a robot
 
 `skills/attach-device-to-robot/` is the workflow for adding, swapping or removing any device (camera, lidar, IMU, gripper, tool, payload) on any robot. Its helpers need only Python: `inspect_robot_urdf.py <urdf>` prints the link/joint tree, and `attach_device_urdf.py` writes a new URDF variant (the base file is never edited, and running it twice gives the same file). For the Isaac Sim camera or lidar prim, use `attach-to-robot`.
+
+## Upload a robot and a camera
+
+The dashboard's **Upload a robot** section takes a robot folder (URDF + meshes) and an optional camera USD, shows the detected end-effector link for you to confirm, and builds a final USD with the camera attached (`usd/robots/custom/<name>/`). The new robot then appears in the Add robot list and works with the controller, the joint sliders and the validation checks. The same steps are MCP tools (`upload_robot_folder`, `inspect_upload`, `build_robot`); see `skills/add-robot-from-urdf/SKILL.md` for what is supported and the known limits. `scripts/build_robot_demo.py` runs the whole thing headless for testing. `python3 tests/test_upload.py` and `tests/test_build.py` need no Isaac Sim.

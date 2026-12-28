@@ -21,6 +21,13 @@
     #steps .start { color: #8ab4f8; font-weight: bold; }
     #steps .ok { color: #81c995; }
     #steps .error { color: #f28b82; }
+    .pick { display: block; padding: 8px; border: 1px dashed #555; border-radius: 4px; font-size: 13px; cursor: pointer; margin-bottom: 6px; }
+    .pick input { display: block; margin-top: 4px; font-size: 12px; max-width: 100%; }
+    #upload-status { font-size: 12px; color: #c8cacd; margin: 4px 0; white-space: pre-wrap; }
+    #build-form { display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+    #build-form[hidden] { display: none; }
+    #build-form input[type=text], #build-form select { width: 100%; box-sizing: border-box; background: #111; color: #e8eaed; border: 1px solid #555; border-radius: 4px; padding: 5px; }
+    #build-form .check { display: flex; gap: 6px; align-items: center; }
     #achieved { margin: 0; padding: 8px; background: #111; font-size: 12px; max-height: 20vh; overflow-y: auto; list-style: none; }
     #achieved li { padding: 2px 0; }
     #achieved .ok { color: #81c995; }
@@ -41,6 +48,18 @@
   <aside>
     <h3>Add robot</h3>
     <div id="robot-buttons"></div>
+    <h3>Upload a robot</h3>
+    <label class="pick">Robot folder (URDF + meshes)<input type="file" id="robot-folder" webkitdirectory></label>
+    <label class="pick">Camera USD (optional)<input type="file" id="camera-file" accept=".usd,.usda,.usdc,.usdz"></label>
+    <div id="upload-status">Pick the robot folder to start.</div>
+    <div id="build-form" hidden>
+      <label>Name <input type="text" id="build-name"></label>
+      <label>Camera goes on link <select id="build-link"></select></label>
+      <label class="check"><input type="checkbox" id="build-replace"> Replace the gripper with the camera</label>
+      <label>Offset xyz (m) <input type="text" id="build-xyz" value="0 0 0"></label>
+      <label>Rotation rpy (rad) <input type="text" id="build-rpy" value="0 0 0"></label>
+      <button id="build-robot">Build robot</button>
+    </div>
     <h3>Control</h3>
     <div id="control-buttons"></div>
     <h3>Joint control</h3>

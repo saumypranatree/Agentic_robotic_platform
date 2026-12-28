@@ -19,6 +19,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from agentic_robotics import upload
 from agentic_robotics.steplog import since, step
 
 
@@ -57,7 +58,28 @@ class BridgeServer:
             def log_message(self, *args) -> None:
                 pass  # keep stdout clean -- Isaac swallows it on close anyway
 
+            def _handle_upload(self, query: dict) -> None:
+                # Runs on the HTTP thread: file I/O only, never touches Kit.
+                try:
+                    length = int(self.headers.get("Content-Length", ""))
+                except ValueError:
+                    self._respond(411, {"error": "Content-Length is required"})
+                    return
+                try:
+                    upload_id = query.get("upload", [""])[0]
+                    rel = query.get("path", [""])[0]
+                    upload.check_file(rel, length)  # refuse before reading the body
+                    self._respond(200, upload.save_stream(upload_id, rel, self.rfile, length))
+                except upload.UploadError as exc:
+                    # The body is unread: close so the client is not left half-sending.
+                    self.close_connection = True
+                    self._respond(400, {"error": str(exc)})
+
             def do_POST(self) -> None:
+                url = urlparse(self.path)
+                if url.path == "/upload":
+                    self._handle_upload(parse_qs(url.query))
+                    return
                 length = int(self.headers.get("Content-Length", 0))
                 body = self.rfile.read(length) if length else b"{}"
                 try:

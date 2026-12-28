@@ -20,3 +20,7 @@ runs/*.log
 # Claude Code local state
 .claude/settings.local.json
 .claude/plans/
+
+# Dashboard uploads and robots built from them (large; local to this machine)
+uploads/
+usd/robots/custom/

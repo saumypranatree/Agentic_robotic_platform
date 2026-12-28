@@ -51,7 +51,7 @@ let busy = false;
 
 function setBusy(value: boolean): void {
   busy = value;
-  document.querySelectorAll('aside button, aside input').forEach((b) => ((b as HTMLButtonElement).disabled = value));
+  document.querySelectorAll('aside button, aside input, aside select').forEach((b) => ((b as HTMLButtonElement).disabled = value));
 }
 
 async function call(action: string, args: Record<string, unknown> = {}): Promise<any> {
@@ -135,15 +135,16 @@ async function renderJointPanel(robot: string | undefined): Promise<void> {
 }
 
 async function refreshRobots(): Promise<void> {
-  const { known, onboarded } = await call('list_robots');
+  const { robots, onboarded } = await call('list_robots');
   robotButtonsEl.replaceChildren();
   controlButtonsEl.replaceChildren();
   if (onboarded.length) {
     robotButtonsEl.textContent = `${onboarded[0]} is on the table. Use Restart simulation to pick a different robot.`;
   } else {
-    for (const robot of known as string[]) {
-      const label = ROBOT_LABELS[robot] ?? robot;
-      button(robotButtonsEl, `Add ${label}`, () => run(`Add ${label}`, 'onboard_robot', { robot }));
+    for (const r of robots as { key: string; display_name: string }[]) {
+      // Built-in robots have short dashboard names; uploaded ones use the name the user gave.
+      const label = ROBOT_LABELS[r.key] ?? r.display_name;
+      button(robotButtonsEl, `Add ${label}`, () => run(`Add ${label}`, 'onboard_robot', { robot: r.key }));
     }
   }
   for (const robot of onboarded as string[]) {
@@ -234,3 +235,114 @@ function connectStream(): void {
 
 refreshRobots();
 connectStream();
+
+// ---- Upload a robot (+ camera) and build the final USD -------------------------------------------
+const MAX_FILE_BYTES = 200 * 1024 * 1024; // keep in step with lib/agentic_robotics/upload.py
+const UPLOAD_EXT = new Set(['.urdf', '.stl', '.obj', '.dae', '.mtl', '.png', '.jpg', '.jpeg', '.usd', '.usda', '.usdc', '.usdz']);
+const robotFolderEl = document.getElementById('robot-folder') as HTMLInputElement;
+const cameraFileEl = document.getElementById('camera-file') as HTMLInputElement;
+const uploadStatusEl = document.getElementById('upload-status')!;
+const buildFormEl = document.getElementById('build-form')!;
+const buildNameEl = document.getElementById('build-name') as HTMLInputElement;
+const buildLinkEl = document.getElementById('build-link') as HTMLSelectElement;
+const buildReplaceEl = document.getElementById('build-replace') as HTMLInputElement;
+const buildXyzEl = document.getElementById('build-xyz') as HTMLInputElement;
+const buildRpyEl = document.getElementById('build-rpy') as HTMLInputElement;
+let currentUpload: { id: string; urdf: string; camera?: string; gripperLinks: string[] } | undefined;
+
+const extOf = (name: string): string => name.slice(name.lastIndexOf('.')).toLowerCase();
+
+async function sendFile(uploadId: string, path: string, file: File): Promise<string | undefined> {
+  const res = await fetch(`/upload?upload=${encodeURIComponent(uploadId)}&path=${encodeURIComponent(path)}`, {
+    method: 'POST',
+    body: file,
+  });
+  if (res.ok) return undefined;
+  return (await res.json().catch(() => ({ error: `HTTP ${res.status}` }))).error as string;
+}
+
+async function uploadAndInspect(): Promise<void> {
+  const folder = Array.from(robotFolderEl.files ?? []);
+  if (!folder.length) return;
+  buildFormEl.hidden = true;
+  setBusy(true);
+  try {
+    const uploadId = `u${Date.now().toString(36)}`;
+    const wanted = folder.filter((f) => UPLOAD_EXT.has(extOf(f.name)) && f.size <= MAX_FILE_BYTES);
+    const skipped = folder.length - wanted.length;
+    let done = 0;
+    for (const f of wanted) {
+      const error = await sendFile(uploadId, f.webkitRelativePath || f.name, f);
+      if (error) {
+        uploadStatusEl.textContent = `Upload stopped at ${f.webkitRelativePath || f.name}:\n${error}`;
+        return;
+      }
+      uploadStatusEl.textContent = `Uploading ${++done}/${wanted.length}...`;
+    }
+    const camera = cameraFileEl.files?.[0];
+    let cameraPath: string | undefined;
+    if (camera) {
+      cameraPath = `camera/${camera.name}`;
+      const error = await sendFile(uploadId, cameraPath, camera);
+      if (error) {
+        uploadStatusEl.textContent = `Camera upload failed:\n${error}`;
+        return;
+      }
+    }
+    const info = await call('inspect_upload', { upload_id: uploadId });
+    if (info.error) {
+      uploadStatusEl.textContent = info.error;
+      return;
+    }
+    currentUpload = { id: uploadId, urdf: info.urdf, camera: cameraPath, gripperLinks: info.gripper_links ?? [] };
+    buildLinkEl.replaceChildren();
+    for (const link of info.links as string[]) {
+      const opt = document.createElement('option');
+      opt.value = link;
+      opt.textContent = link === info.end_effector ? `${link} (detected end effector)` : link;
+      buildLinkEl.appendChild(opt);
+    }
+    buildLinkEl.value = info.end_effector ?? buildLinkEl.value;
+    buildNameEl.value = info.suggested_key;
+    buildReplaceEl.checked = false;
+    buildReplaceEl.disabled = !cameraPath || !currentUpload.gripperLinks.length;
+    const notes = [
+      `${info.robot}: ${info.movable_joints.length} movable joints, end effector ${info.end_effector ?? 'unclear: pick it below'}.`,
+      cameraPath ? `Camera: ${camera!.name}.` : 'No camera chosen: the robot is built without one.',
+      skipped ? `${skipped} file(s) skipped (not a mesh, image, URDF or USD).` : '',
+      ...(info.warnings as string[]),
+    ].filter(Boolean);
+    uploadStatusEl.textContent = notes.join('\n');
+    buildFormEl.hidden = false;
+  } catch (err) {
+    uploadStatusEl.textContent = `Upload failed: ${err}`;
+  } finally {
+    setBusy(false);
+  }
+}
+
+robotFolderEl.onchange = uploadAndInspect;
+cameraFileEl.onchange = () => {
+  if (robotFolderEl.files?.length) uploadAndInspect();
+};
+
+document.getElementById('build-robot')!.onclick = async () => {
+  if (!currentUpload) return;
+  const result = await run('Build robot', 'build_robot', {
+    upload_id: currentUpload.id,
+    urdf: currentUpload.urdf,
+    key: buildNameEl.value.trim(),
+    display_name: buildNameEl.value.trim(),
+    mount_link: buildLinkEl.value,
+    camera_usd: currentUpload.camera,
+    replace_gripper: buildReplaceEl.checked,
+    xyz: buildXyzEl.value,
+    rpy: buildRpyEl.value,
+  });
+  if (result && !result.error) {
+    uploadStatusEl.textContent = `Built ${result.robot}. Final USD: ${result.usd_path}\nIt is now in the Add robot list.`;
+    buildFormEl.hidden = true;
+  } else if (result?.error) {
+    uploadStatusEl.textContent = result.error;
+  }
+};

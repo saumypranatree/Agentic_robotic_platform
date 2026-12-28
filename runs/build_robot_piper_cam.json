@@ -1,0 +1,577 @@
+{
+  "args": {
+    "robot_dir": "/home/saumy/agentic_robotics/urdf/agilex-piper-urdf/agilex-piper",
+    "camera_usd": "/home/saumy/pranatree_work/oak_camera/oak_d_pro_w.usd",
+    "key": "piper_cam",
+    "mount_link": "link6",
+    "xyz": "0 0 0.05",
+    "rpy": "0 0 0",
+    "replace_gripper": false,
+    "headless": true
+  },
+  "inspect": {
+    "file": "/home/saumy/agentic_robotics/uploads/demo_piper_cam/agilex-piper/agilex-piper.urdf",
+    "robot": "piper_description",
+    "root_link": "base_link",
+    "links": [
+      "base_link",
+      "link1",
+      "link2",
+      "link3",
+      "link4",
+      "link5",
+      "link6",
+      "link7",
+      "link8"
+    ],
+    "joints": [
+      {
+        "name": "joint1",
+        "type": "revolute",
+        "parent": "base_link",
+        "child": "link1",
+        "lower": -2.618,
+        "upper": 2.618,
+        "effort": 100.0,
+        "velocity": 100.0,
+        "mimic": null
+      },
+      {
+        "name": "joint2",
+        "type": "revolute",
+        "parent": "link1",
+        "child": "link2",
+        "lower": 0.0,
+        "upper": 3.14,
+        "effort": 100.0,
+        "velocity": 100.0,
+        "mimic": null
+      },
+      {
+        "name": "joint3",
+        "type": "revolute",
+        "parent": "link2",
+        "child": "link3",
+        "lower": -2.697,
+        "upper": 0.0,
+        "effort": 100.0,
+        "velocity": 100.0,
+        "mimic": null
+      },
+      {
+        "name": "joint4",
+        "type": "revolute",
+        "parent": "link3",
+        "child": "link4",
+        "lower": -1.832,
+        "upper": 1.832,
+        "effort": 100.0,
+        "velocity": 100.0,
+        "mimic": null
+      },
+      {
+        "name": "joint5",
+        "type": "revolute",
+        "parent": "link4",
+        "child": "link5",
+        "lower": -1.22,
+        "upper": 1.22,
+        "effort": 100.0,
+        "velocity": 100.0,
+        "mimic": null
+      },
+      {
+        "name": "joint6",
+        "type": "revolute",
+        "parent": "link5",
+        "child": "link6",
+        "lower": -3.14,
+        "upper": 3.14,
+        "effort": 100.0,
+        "velocity": 100.0,
+        "mimic": null
+      },
+      {
+        "name": "joint7",
+        "type": "prismatic",
+        "parent": "link6",
+        "child": "link7",
+        "lower": 0.0,
+        "upper": 0.035,
+        "effort": 10.0,
+        "velocity": 100.0,
+        "mimic": null
+      },
+      {
+        "name": "joint8",
+        "type": "prismatic",
+        "parent": "link6",
+        "child": "link8",
+        "lower": -0.035,
+        "upper": 0.0,
+        "effort": 1000.0,
+        "velocity": 100.0,
+        "mimic": "joint7"
+      }
+    ],
+    "movable_joints": [
+      "joint1",
+      "joint2",
+      "joint3",
+      "joint4",
+      "joint5",
+      "joint6",
+      "joint7",
+      "joint8"
+    ],
+    "leaf_links": [
+      "link7",
+      "link8"
+    ],
+    "end_effector": "link6",
+    "candidates": [
+      "link6"
+    ],
+    "gripper_links": [
+      "link7",
+      "link8"
+    ],
+    "gripper_parent": "link6",
+    "warnings": [
+      "mimic joints present: they are driven as independent joints here, not mirrored"
+    ],
+    "urdf": "agilex-piper/agilex-piper.urdf",
+    "camera_usd_candidates": [
+      "camera/oak_d_pro_w.usd"
+    ],
+    "suggested_key": "piper_description"
+  },
+  "build": {
+    "usd_path": "/home/saumy/agentic_robotics/usd/robots/custom/piper_cam/piper_cam.usd",
+    "camera_attached": true,
+    "warnings": [
+      "mimic joints present: they are driven as independent joints here, not mirrored",
+      "camera USD uses 0.01 m/unit, robot 1.0: scaled by 0.01"
+    ],
+    "usd_joint_count": 8,
+    "camera_prim": "/piper_description/root_joint/cam_camera_mount/camera_asset",
+    "camera_prims": 46,
+    "physics_stripped": 0,
+    "robot": "piper_cam",
+    "joints": [
+      "joint1",
+      "joint2",
+      "joint3",
+      "joint4",
+      "joint5",
+      "joint6",
+      "joint7",
+      "joint8"
+    ],
+    "variant_urdf": "/home/saumy/agentic_robotics/usd/robots/custom/piper_cam/urdf/agilex-piper_piper_cam_cam.urdf",
+    "removed_gripper": false
+  },
+  "onboarding": {
+    "robot": "piper_cam",
+    "source": "local_usd:/home/saumy/agentic_robotics/usd/robots/custom/piper_cam/piper_cam.usd",
+    "prim_path": "/World/PiperCam",
+    "position": [
+      0.33000000000000007,
+      0.0,
+      0.400000003170222
+    ],
+    "num_dof": 8,
+    "dof_names": [
+      "joint1",
+      "joint2",
+      "joint3",
+      "joint4",
+      "joint5",
+      "joint6",
+      "joint7",
+      "joint8"
+    ],
+    "expected_joint_names": [
+      "joint1",
+      "joint2",
+      "joint3",
+      "joint4",
+      "joint5",
+      "joint6",
+      "joint7",
+      "joint8"
+    ],
+    "dof_match_expected": true,
+    "drives_configured": true
+  },
+  "stability": {
+    "robot": "piper_cam",
+    "issues": [
+      {
+        "cause": "collision",
+        "check": "physics_check",
+        "detail": "/World/PiperCam/root_joint/cam_camera_mount: has geometry but no collider"
+      },
+      {
+        "cause": "drives",
+        "check": "physics_check",
+        "detail": "1 actuated joint(s) have no drive stiffness (they will go limp under gravity): ['/World/PiperCam/root_joint/joints/joint8']"
+      }
+    ],
+    "physics": {
+      "robot_prim": "/World/PiperCam",
+      "issues": [
+        "/World/PiperCam/root_joint/cam_camera_mount: has geometry but no collider",
+        "1 actuated joint(s) have no drive stiffness (they will go limp under gravity): ['/World/PiperCam/root_joint/joints/joint8']"
+      ],
+      "scene": {
+        "physics_scene": "/physicsScene",
+        "gravity_direction": [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        "gravity_magnitude": 9.8100004196167
+      },
+      "links": [
+        {
+          "geometry_count": 2,
+          "path": "/World/PiperCam/root_joint/base_link",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 0.1625490039587021,
+          "collider_count": 1,
+          "colliders": [
+            {
+              "path": "/World/PiperCam/root_joint/base_link/collisions/mesh_0/cylinder",
+              "type": "Cylinder",
+              "enabled": true,
+              "approximation": null
+            }
+          ]
+        },
+        {
+          "geometry_count": 2,
+          "path": "/World/PiperCam/root_joint/link1",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 0.09786800295114517,
+          "collider_count": 1,
+          "colliders": [
+            {
+              "path": "/World/PiperCam/root_joint/link1/collisions/mesh_0/cylinder",
+              "type": "Cylinder",
+              "enabled": true,
+              "approximation": null
+            }
+          ]
+        },
+        {
+          "geometry_count": 33,
+          "path": "/World/PiperCam/root_joint/link2",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 0.2908889949321747,
+          "collider_count": 1,
+          "colliders": [
+            {
+              "path": "/World/PiperCam/root_joint/link2/collisions/mesh_0/cylinder",
+              "type": "Cylinder",
+              "enabled": true,
+              "approximation": null
+            }
+          ]
+        },
+        {
+          "geometry_count": 29,
+          "path": "/World/PiperCam/root_joint/link3",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 0.2908479869365692,
+          "collider_count": 1,
+          "colliders": [
+            {
+              "path": "/World/PiperCam/root_joint/link3/collisions/mesh_0/cylinder",
+              "type": "Cylinder",
+              "enabled": true,
+              "approximation": null
+            }
+          ]
+        },
+        {
+          "geometry_count": 6,
+          "path": "/World/PiperCam/root_joint/link4",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 0.12708699703216553,
+          "collider_count": 1,
+          "colliders": [
+            {
+              "path": "/World/PiperCam/root_joint/link4/collisions/mesh_0/cylinder",
+              "type": "Cylinder",
+              "enabled": true,
+              "approximation": null
+            }
+          ]
+        },
+        {
+          "geometry_count": 8,
+          "path": "/World/PiperCam/root_joint/link5",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 0.14471100270748138,
+          "collider_count": 1,
+          "colliders": [
+            {
+              "path": "/World/PiperCam/root_joint/link5/collisions/mesh_0/cylinder",
+              "type": "Cylinder",
+              "enabled": true,
+              "approximation": null
+            }
+          ]
+        },
+        {
+          "geometry_count": 2,
+          "path": "/World/PiperCam/root_joint/link6",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 1.2000000476837158,
+          "collider_count": 1,
+          "colliders": [
+            {
+              "path": "/World/PiperCam/root_joint/link6/collisions/mesh_0/cylinder",
+              "type": "Cylinder",
+              "enabled": true,
+              "approximation": null
+            }
+          ]
+        },
+        {
+          "geometry_count": 25,
+          "path": "/World/PiperCam/root_joint/cam_camera_mount",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 9.999999747378752e-05,
+          "collider_count": 0,
+          "colliders": []
+        },
+        {
+          "geometry_count": 3,
+          "path": "/World/PiperCam/root_joint/link7",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 0.026482300832867622,
+          "collider_count": 2,
+          "colliders": [
+            {
+              "path": "/World/PiperCam/root_joint/link7/collisions/mesh_0/box",
+              "type": "Cube",
+              "enabled": true,
+              "approximation": null
+            },
+            {
+              "path": "/World/PiperCam/root_joint/link7/collisions/mesh_1/box",
+              "type": "Cube",
+              "enabled": true,
+              "approximation": null
+            }
+          ]
+        },
+        {
+          "geometry_count": 3,
+          "path": "/World/PiperCam/root_joint/link8",
+          "rigid_body_enabled": true,
+          "kinematic": false,
+          "gravity_disabled": false,
+          "mass": 0.026482200250029564,
+          "collider_count": 2,
+          "colliders": [
+            {
+              "path": "/World/PiperCam/root_joint/link8/collisions/mesh_0/box",
+              "type": "Cube",
+              "enabled": true,
+              "approximation": null
+            },
+            {
+              "path": "/World/PiperCam/root_joint/link8/collisions/mesh_1/box",
+              "type": "Cube",
+              "enabled": true,
+              "approximation": null
+            }
+          ]
+        }
+      ],
+      "joints": {
+        "articulation_roots": [
+          "/World/PiperCam/root_joint/root_joint"
+        ],
+        "world_anchor_joints": [
+          "/World/PiperCam/root_joint/root_joint"
+        ],
+        "driven_joint_count": 7,
+        "undriven_joint_count": 1
+      },
+      "placement": {
+        "base_link": "/World/PiperCam/root_joint/base_link",
+        "base_link_min_z": 0.4,
+        "robot_min_z": 0.4,
+        "support_top_z": 0.4,
+        "gap_to_support_m": -0.0
+      },
+      "ok": false
+    },
+    "joint_state": {
+      "positions": [
+        4.326666021370329e-05,
+        0.002160745207220316,
+        1.282863649976207e-06,
+        -0.014229698106646538,
+        0.03285563737154007,
+        -1.6981026362827834e-07,
+        3.0342887384904316e-06,
+        -0.0005979588022455573
+      ],
+      "velocities": [
+        0.0005629191291518509,
+        -0.008997888304293156,
+        -0.02078472450375557,
+        0.04659672826528549,
+        -0.1891891211271286,
+        1.147054717876017e-06,
+        0.00018974882550537586,
+        -0.0002923230640590191
+      ],
+      "joint_names": [
+        "joint1",
+        "joint2",
+        "joint3",
+        "joint4",
+        "joint5",
+        "joint6",
+        "joint7",
+        "joint8"
+      ]
+    },
+    "hold": {
+      "drift": [
+        1.4038466389365567e-08,
+        4.590405922044738e-07,
+        2.2414916589497125e-09,
+        2.3781481104379054e-06,
+        5.148151558387326e-06,
+        7.152451807906912e-12,
+        7.248414313210105e-09,
+        1.574326269349058e-08
+      ],
+      "final_velocity": [
+        9.91796298421832e-08,
+        3.3574335702724056e-06,
+        7.151727004384156e-06,
+        8.23986283648992e-06,
+        2.230990503448993e-08,
+        3.1649866061300713e-10,
+        9.116091348460031e-08,
+        8.195932821308816e-08
+      ],
+      "jitter_rms_velocity": [
+        2.769446835042019e-06,
+        8.636625533268401e-05,
+        0.00018301372435622438,
+        0.00020792829404998555,
+        5.691847658618437e-07,
+        5.019853623336398e-09,
+        4.6858252457482e-07,
+        1.8388484745257313e-07
+      ],
+      "peak_effort": [
+        0.002732008695602417,
+        0.13067418336868286,
+        5.606433868408203,
+        0.15864945948123932,
+        1.6112816333770752,
+        0.14279162883758545,
+        0.0028030946850776672,
+        0.005280538462102413
+      ],
+      "saturated_fraction": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "tracking": {
+      "target": [
+        0.6545,
+        0.785,
+        0.0,
+        0.458,
+        0.305,
+        0.785,
+        0.00875,
+        0.0
+      ],
+      "max_error": 0.019090447425842316,
+      "error": [
+        -0.01452868413925168,
+        -0.01319650173187259,
+        -0.00025628693401813507,
+        -0.012307878017425555,
+        -0.007347338199615472,
+        -0.019090447425842316,
+        -1.8645972013474343e-05,
+        -0.00859519187361002
+      ],
+      "measured_effort": [
+        0.004445672035217285,
+        0.8365015387535095,
+        4.425294876098633,
+        0.2164977788925171,
+        0.8629516363143921,
+        0.023404322564601898,
+        0.15044254064559937,
+        0.150369331240654
+      ],
+      "effort_saturated": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "repeat_spread": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "repeats": 1
+    },
+    "causes": [
+      "collision",
+      "drives"
+    ],
+    "ok": false
+  },
+  "ok": true
+}

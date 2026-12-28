@@ -58,21 +58,26 @@ def main():
     problems = []
 
     # 1. remove subtrees (e.g. the gripper)
+    removed_joints = set()
     for rm in A.remove_subtree:
         if rm == A.parent: sys.exit(f"cannot remove the parent link {rm}")
         links, joints = subtree(base, rm)
         if not links - {rm} and rm not in {l.get("name") for l in base.findall("link")}:
             sys.exit(f"link {rm} not found")
         joints |= {j.get("name") for j in base.findall("joint") if j.find("child").get("link") == rm}
-        for j in base.findall("joint"):
-            m = j.find("mimic")
-            if m is not None and (m.get("joint") in joints) != (j.get("name") in joints):
-                problems.append(f"mimic joint {j.get('name')} -> {m.get('joint')} crosses the removed subtree")
+        removed_joints |= joints
         for e in list(base):
             if (e.tag == "link" and e.get("name") in links) or (e.tag == "joint" and e.get("name") in joints):
                 base.remove(e)
         if A.parent in links: sys.exit(f"parent {A.parent} is inside the removed subtree")
         print(f"removed {len(links)} links, {len(joints)} joints below {rm}")
+
+    # After ALL removals: a joint that is still there must not mimic a removed one.
+    # (Checking per removal flagged a mimic pair removed together, e.g. both gripper fingers.)
+    for j in base.findall("joint"):
+        m = j.find("mimic")
+        if m is not None and m.get("joint") in removed_joints:
+            problems.append(f"mimic joint {j.get('name')} -> {m.get('joint')} refers to a removed joint")
 
     base_links = {l.get("name") for l in base.findall("link")}
     if A.parent not in base_links: sys.exit(f"parent link {A.parent} not in base (after removals). Links: {sorted(base_links)}")
@@ -135,11 +140,12 @@ def main():
             if j.find(t).get("link") not in names: problems.append(f"joint {j.get('name')} {t} link missing")
     top = [n for n in names if n not in child_all]
     if len(top) != 1: problems.append(f"{len(top)} root links {top}")
+    if problems:  # never leave a broken variant on disk for something else to pick up
+        for p in problems: print("PROBLEM:", p)
+        sys.exit(1)
     out_p.parent.mkdir(parents=True, exist_ok=True)
     ET.indent(base)
     ET.ElementTree(base).write(out_p, encoding="utf-8", xml_declaration=True)
     print(f"wrote {out_p}\n  links {len(names)}  joints {len(jn_all)}  mount {A.parent} -> {A.prefix}{root} xyz={A.xyz} rpy={A.rpy}")
-    for p in problems: print("PROBLEM:", p)
-    sys.exit(1 if problems else 0)
 
 main()
