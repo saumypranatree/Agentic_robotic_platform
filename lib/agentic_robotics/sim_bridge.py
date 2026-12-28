@@ -51,6 +51,7 @@ class BridgeServer:
     def __init__(self, host: str = "127.0.0.1", port: int = 8765, static_dir: str | None = None):
         static_root = Path(static_dir).resolve() if static_dir else None
         self._actions: dict = {}
+        self._threaded: dict = {}
         self._queue: "queue.Queue" = queue.Queue()
         bridge = self
 
@@ -87,7 +88,15 @@ class BridgeServer:
                 except json.JSONDecodeError as exc:
                     self._respond(400, {"error": f"invalid JSON: {exc}"})
                     return
-                result = bridge._enqueue_and_wait(command.get("action"), command.get("args") or {})
+                action, args = command.get("action"), command.get("args") or {}
+                if action in bridge._threaded:
+                    try:
+                        result = bridge._threaded[action](args, bridge._enqueue_and_wait)
+                    except Exception as exc:  # noqa: BLE001 -- the handler thread must answer, not die
+                        step(f"{action} failed: {type(exc).__name__}: {exc}", "error")
+                        result = {"error": f"{type(exc).__name__}: {exc}"}
+                else:
+                    result = bridge._enqueue_and_wait(action, args)
                 self._respond(200, result)
 
             def do_GET(self) -> None:
@@ -122,6 +131,12 @@ class BridgeServer:
 
     def register(self, name: str, fn) -> None:
         self._actions[name] = fn
+
+    def register_threaded(self, name: str, fn) -> None:
+        """For actions that must call other actions (an agent loop): fn(args, call_tool) runs on the
+        HTTP handler thread, and call_tool(action, args) goes through the main-thread queue. Running
+        such an action on the main thread would wait on itself forever."""
+        self._threaded[name] = fn
 
     def start(self) -> None:
         self._thread.start()

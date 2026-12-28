@@ -7,6 +7,9 @@ services:
     restart: on-failure
     environment:
       - ACCEPT_EULA=Y
+      # Model for "Let the agent build it": any OpenAI-compatible server (Ollama by default).
+      - AGENT_BASE_URL=${AGENT_BASE_URL:-http://localhost:11434/v1}
+      - AGENT_MODEL=${AGENT_MODEL:-}
     volumes:
       - ./:/workspace/agentic_robotics
     # WebRTC livestream (TCP 49100 signaling, UDP 47998 media) does not work

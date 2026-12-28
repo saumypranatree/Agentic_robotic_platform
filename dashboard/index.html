@@ -26,7 +26,7 @@
     #upload-status { font-size: 12px; color: #c8cacd; margin: 4px 0; white-space: pre-wrap; }
     #build-form { display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
     #build-form[hidden] { display: none; }
-    #build-form input[type=text], #build-form select { width: 100%; box-sizing: border-box; background: #111; color: #e8eaed; border: 1px solid #555; border-radius: 4px; padding: 5px; }
+    #build-form input[type=text], #build-form select, #build-form textarea { width: 100%; box-sizing: border-box; background: #111; color: #e8eaed; border: 1px solid #555; border-radius: 4px; padding: 5px; }
     #build-form .check { display: flex; gap: 6px; align-items: center; }
     #achieved { margin: 0; padding: 8px; background: #111; font-size: 12px; max-height: 20vh; overflow-y: auto; list-style: none; }
     #achieved li { padding: 2px 0; }
@@ -59,6 +59,9 @@
       <label>Offset xyz (m) <input type="text" id="build-xyz" value="0 0 0"></label>
       <label>Rotation rpy (rad) <input type="text" id="build-rpy" value="0 0 0"></label>
       <button id="build-robot">Build robot</button>
+      <label>Or tell the agent what you want
+        <textarea id="agent-request" rows="2" placeholder="e.g. put the camera on the end effector and replace the gripper"></textarea></label>
+      <button id="agent-build">Let the agent build it</button>
     </div>
     <h3>Control</h3>
     <div id="control-buttons"></div>

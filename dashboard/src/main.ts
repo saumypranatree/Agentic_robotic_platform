@@ -346,3 +346,18 @@ document.getElementById('build-robot')!.onclick = async () => {
     uploadStatusEl.textContent = result.error;
   }
 };
+
+document.getElementById('agent-build')!.onclick = async () => {
+  if (!currentUpload) return;
+  const result = await run('Agent build', 'agent_build', {
+    upload_id: currentUpload.id,
+    request: (document.getElementById('agent-request') as HTMLTextAreaElement).value,
+  });
+  if (!result) return;
+  if (result.built) {
+    uploadStatusEl.textContent = `The agent built ${result.robot} in ${result.steps} step(s). Final USD: ${result.usd_path}\n${result.final}`;
+    buildFormEl.hidden = true;
+  } else {
+    uploadStatusEl.textContent = result.needs_input ? `The agent asks: ${result.needs_input}` : (result.error ?? 'The agent did not finish.');
+  }
+};

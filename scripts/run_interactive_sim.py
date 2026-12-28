@@ -41,7 +41,7 @@ from agentic_robotics.onboarding import onboard_robot  # noqa: E402
 from agentic_robotics.report import write_report  # noqa: E402
 from agentic_robotics.robot_registry import BUILTIN_KEYS, ROBOTS, get_robot, load_custom_robots  # noqa: E402
 from agentic_robotics.physics_check import check_robot_physics  # noqa: E402
-from agentic_robotics import robot_build  # noqa: E402
+from agentic_robotics import agent_loop, robot_build  # noqa: E402
 from agentic_robotics.stability_check import check_robot_stability  # noqa: E402
 from agentic_robotics.scene import TABLE_PATH, build_environment, table_mount_position  # noqa: E402
 from isaacsim.core.utils.stage import get_current_stage  # noqa: E402
@@ -185,6 +185,14 @@ def _build_robot(upload_id: str, key: str, display_name: str, mount_link: str, u
         return {"error": str(exc)}
 
 
+def _agent_build(args: dict, call_tool) -> dict:
+    """Runs on the HTTP thread (see BridgeServer.register_threaded)."""
+    if not args.get("upload_id"):
+        return {"error": "upload_id is required"}
+    return agent_loop.run(str(args["upload_id"]), str(args.get("request", "")), call_tool,
+                          model=args.get("model") or None, base_url=args.get("base_url") or None)
+
+
 def _shutdown() -> dict:
     """Restart: exit non-zero so docker-compose's on-failure policy relaunches us."""
     global running, exit_code
@@ -221,6 +229,7 @@ for name, fn in {
 }.items():
     bridge.register(name, fn)
 
+bridge.register_threaded("agent_build", _agent_build)
 bridge.start()
 
 write_report("interactive_session", {
