@@ -111,6 +111,105 @@ def save_stream(upload_id: str, rel: str, stream, size: int, root: Path = UPLOAD
     return {"upload": upload_id, "path": str(p), "bytes": size}
 
 
+def _scan_source(folder: Path) -> list[Path]:
+    """Allowed files under folder (symlinks are never followed), refusing early on a folder that is far too big."""
+    found, total = [], 0
+    for dirpath, dirnames, filenames in os.walk(folder, followlinks=False):
+        dirnames[:] = [d for d in dirnames if not d.startswith(".") and not (Path(dirpath) / d).is_symlink()]
+        for name in filenames:
+            f = Path(dirpath) / name
+            if f.suffix.lower() not in ALLOWED_EXT or f.is_symlink() or name.startswith("."):
+                continue
+            size = f.stat().st_size
+            if size > MAX_FILE_BYTES:
+                raise UploadError(f"{f.name!r} is {size / 1e6:.0f} MB; the limit is {MAX_FILE_BYTES // 1_000_000} MB per file")
+            found.append(f)
+            total += size
+            if len(found) > MAX_FILES:
+                raise UploadError(f"more than {MAX_FILES} usable files under {folder.name!r}: point at the robot's own folder")
+            if total > MAX_TOTAL_BYTES:
+                raise UploadError(f"{folder.name!r} holds more than {MAX_TOTAL_BYTES // 1_000_000} MB of usable files")
+    return found
+
+
+def import_path(upload_id: str, host_path: str, kind: str, root: Path = UPLOAD_ROOT,
+                home_mount: Path = Path("/host_home"), host_home: str = "") -> dict:
+    """Copy a robot or camera from a path the user typed into uploads/<id>/, as if it had been uploaded.
+
+    host_path is a path on the user's machine; only paths inside their home folder (visible to the sim at
+    home_mount, read-only) are accepted, never through a symlink, never through a hidden folder such as .ssh.
+    kind: "robot" (a folder, or a .urdf file meaning its folder), "camera" (a USD file, or a folder holding a URDF).
+    Files land where the browser upload would put them: robot/<folder>/..., camera/<name> or camera/<folder>/...
+    Returns {"upload_id", "camera"?: path, "files", "bytes"}.
+    """
+    if kind not in ("robot", "camera"):
+        raise UploadError("kind must be 'robot' or 'camera'")
+    text = (host_path or "").strip()
+    if not text or "\x00" in text or not text.startswith("/"):
+        raise UploadError("give the full path, starting with / (copy it from the file manager)")
+    if not host_home or not home_mount.is_dir():
+        raise UploadError("this sim has no access to your home folder (is ./docker-compose.yml up to date? restart the container)")
+    home = host_home.rstrip("/")
+    if text != home and not text.startswith(home + "/"):
+        raise UploadError(f"only paths inside {home} can be read; got {text!r}")
+    rel = Path(text[len(home):].lstrip("/"))
+    if any(part in ("..", ".") or part.startswith(".") for part in rel.parts):
+        raise UploadError("paths with '..' or a hidden folder (.something) are refused")
+    src = home_mount / rel
+    cur = home_mount
+    for part in rel.parts:  # no symlink anywhere on the way: the check is on the lexical path
+        cur = cur / part
+        if cur.is_symlink():
+            raise UploadError(f"{cur.name!r} is a symbolic link; give the real path")
+    if not src.exists():
+        raise UploadError(f"nothing at {text!r} (the sim sees your home folder read-only; is the path spelled exactly?)")
+
+    if src.is_file() and src.suffix.lower() == ".urdf" and kind == "robot":
+        src = src.parent
+    if src.is_file():
+        if kind == "robot":
+            raise UploadError("give the robot's folder (or its .urdf file): meshes live next to it")
+        if src.suffix.lower() not in (".usd", ".usda", ".usdc", ".usdz"):
+            raise UploadError("a single camera file must be a USD file; for a URDF camera give its folder")
+        files, prefix = [src], "camera"
+        camera = f"camera/{src.name}"
+    elif src.is_dir():
+        files = _scan_source(src)
+        if not files:
+            raise UploadError(f"no URDF, mesh, image or USD files under {text!r}")
+        if kind == "robot":
+            if not any(f.suffix.lower() == ".urdf" for f in files):
+                raise UploadError(f"no .urdf file under {text!r}")
+            prefix = f"robot/{src.name}"
+        else:
+            urdfs = [f for f in files if f.suffix.lower() == ".urdf"]
+            usds = [f for f in files if f.suffix.lower() in (".usd", ".usda", ".usdc", ".usdz")]
+            if len(urdfs) != 1 and not (not urdfs and len(usds) == 1):
+                raise UploadError("a camera folder must hold exactly one .urdf (or, with no URDF, exactly one USD file)")
+            prefix = f"camera/{src.name}"
+        camera = None
+    else:
+        raise UploadError(f"{text!r} is neither a file nor a folder")
+
+    base = upload_dir(upload_id, root)
+    n_files, n_bytes = _usage(base)
+    new_bytes = sum(f.stat().st_size for f in files)
+    if n_files + len(files) > MAX_FILES or n_bytes + new_bytes > MAX_TOTAL_BYTES:
+        raise UploadError("the upload would go over the file-count or total-size limit")
+    src_root = src.parent if src.is_file() else src
+    for f in files:
+        dest = f"camera/{f.name}" if src.is_file() else f"{prefix}/{f.relative_to(src_root).as_posix()}"
+        with open(f, "rb") as stream:
+            save_stream(upload_id, dest, stream, f.stat().st_size, root)
+    if camera is None and kind == "camera":
+        pick = next((f for f in files if f.suffix.lower() == ".urdf"), files[0])
+        camera = f"{prefix}/{pick.relative_to(src_root).as_posix()}"
+    out = {"upload_id": upload_id, "files": len(files), "bytes": new_bytes}
+    if camera:
+        out["camera"] = camera
+    return out
+
+
 def list_files(upload_id: str, root: Path = UPLOAD_ROOT) -> list[str]:
     base = upload_dir(upload_id, root)
     if not base.is_dir():

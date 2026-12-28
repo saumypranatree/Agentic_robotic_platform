@@ -12,6 +12,8 @@
     #robot-buttons, #control-buttons { display: flex; flex-direction: column; gap: 6px; }
     #robot-buttons[hidden], #camera-step[hidden], #job-log[hidden] { display: none; }
     #robot-buttons select { padding: 7px; background: #111; color: #e8eaed; border: 1px solid #555; border-radius: 4px; font-size: 14px; }
+    .pathrow { display: flex; gap: 6px; margin-bottom: 8px; }
+    .pathrow input { flex: 1; min-width: 0; background: #111; color: #e8eaed; border: 1px solid #555; border-radius: 4px; padding: 5px; font-size: 12px; }
     #robot-note { font-size: 12px; color: #c8cacd; }
     #camera-step { display: flex; flex-direction: column; }
     #job-log { max-height: 30vh; }
@@ -58,9 +60,11 @@
     <div id="robot-note"></div>
     <h3>Upload a robot</h3>
     <label class="pick">1. Robot URDF folder (URDF + meshes)<input type="file" id="robot-folder" webkitdirectory></label>
+    <div class="pathrow"><input type="text" id="robot-path" placeholder="or paste the folder path, e.g. /home/you/robots/piper"><button id="robot-path-go">Use path</button></div>
     <div id="camera-step" hidden>
       <label class="pick">2. Camera USD file<input type="file" id="camera-usd" accept=".usd,.usda,.usdc,.usdz"></label>
       <label class="pick">or camera URDF folder<input type="file" id="camera-urdf" webkitdirectory></label>
+      <div class="pathrow"><input type="text" id="camera-path" placeholder="or paste a camera USD file or URDF folder path"><button id="camera-path-go">Use path</button></div>
     </div>
     <div id="upload-status">Pick the robot URDF folder to start.</div>
     <pre id="job-log" hidden></pre>

@@ -72,5 +72,76 @@ def main():
     print("upload tests passed")
 
 
+def test_import_path():
+    """A robot or camera typed as a path inside the home folder is copied like an upload; everything else is refused."""
+    import tempfile
+    mount = Path(tempfile.mkdtemp())            # what the container sees as /host_home
+    root = Path(tempfile.mkdtemp())
+    HOME = "/home/someone"
+    (mount / "bots/arm/meshes").mkdir(parents=True)
+    (mount / "bots/arm/arm.urdf").write_text("<robot/>")
+    (mount / "bots/arm/meshes/a.stl").write_bytes(b"x")
+    (mount / "bots/arm/notes.txt").write_text("not allowed, skipped")
+    (mount / "bots/cam_urdf/meshes").mkdir(parents=True)
+    (mount / "bots/cam_urdf/c.urdf").write_text("<robot/>")
+    (mount / "bots/cam_urdf/meshes/c.stl").write_bytes(b"x")
+    (mount / "bots/cam.usd").write_bytes(b"usd")
+    (mount / "bots/two_urdfs").mkdir()
+    (mount / "bots/two_urdfs/a.urdf").write_text("<robot/>")
+    (mount / "bots/two_urdfs/b.urdf").write_text("<robot/>")
+    (mount / ".ssh").mkdir()
+    (mount / ".ssh/key.stl").write_bytes(b"secret")
+    (mount / "outside").mkdir()
+    (mount / "outside/leak.stl").write_bytes(b"leak")
+    (mount / "bots/link").symlink_to(mount / "outside")
+    (mount / "bots/arm/sneaky.stl").symlink_to(mount / "outside/leak.stl")
+
+    def imp(uid, path, kind, **kw):
+        return U.import_path(uid, path, kind, **{"root": root, "home_mount": mount, "host_home": HOME, **kw})
+
+    out = imp("p1", f"{HOME}/bots/arm", "robot")
+    assert out["files"] == 2 and U.list_files("p1", root) == ["robot/arm/arm.urdf", "robot/arm/meshes/a.stl"], U.list_files("p1", root)
+    assert imp("p2", f"{HOME}/bots/arm/arm.urdf", "robot")["files"] == 2  # a .urdf file means its folder
+    out = imp("p1", f"{HOME}/bots/cam.usd", "camera")
+    assert out["camera"] == "camera/cam.usd" and "camera/cam.usd" in U.list_files("p1", root)
+    out = imp("p3", f"{HOME}/bots/cam_urdf", "camera")
+    assert out["camera"] == "camera/cam_urdf/c.urdf" and out["files"] == 2, out
+    assert (root / "p1/robot/arm/arm.urdf").stat().st_mode & 0o777 == 0o666
+
+    def refused(path, kind, text, **kw):
+        try:
+            imp("px", path, kind, **kw)
+        except U.UploadError as e:
+            assert text in str(e), (path, str(e))
+            return
+        raise AssertionError(f"accepted {path!r}")
+    refused("bots/arm", "robot", "full path")
+    refused("", "robot", "full path")
+    refused(f"{HOME}/../etc", "robot", "hidden folder")
+    refused(f"{HOME}/bots/../.ssh", "robot", "'..'")
+    refused(f"{HOME}/.ssh", "robot", "hidden folder")
+    refused("/etc/passwd", "robot", "only paths inside")
+    refused(f"{HOME}x/bots", "robot", "only paths inside")
+    refused(f"{HOME}/bots/link", "robot", "symbolic link")
+    refused(f"{HOME}/bots/missing", "robot", "nothing at")
+    refused(f"{HOME}/bots/cam.usd", "robot", "robot's folder")
+    refused(f"{HOME}/bots/arm/meshes", "robot", "no .urdf")
+    refused(f"{HOME}/bots/arm", "thing", "kind must be")
+    refused(f"{HOME}/bots/arm/arm.urdf", "camera", "USD file")
+    refused(f"{HOME}/bots/two_urdfs", "camera", "exactly one")
+    refused(f"{HOME}/bots/arm", "robot", "no access", host_home="")
+    assert "sneaky.stl" not in " ".join(U.list_files("p1", root)), "a symlinked file inside a folder must be skipped"
+    # a too-big folder is refused before anything is copied
+    big = mount / "big"
+    big.mkdir()
+    (big / "x.urdf").write_text("<robot/>")
+    for i in range(U.MAX_FILES + 1):
+        (big / f"m{i}.stl").write_bytes(b"x")
+    refused(f"{HOME}/big", "robot", "usable files")
+    assert not (root / "px").exists()
+    print("ok import_path")
+
+
 if __name__ == "__main__":
     main()
+    test_import_path()

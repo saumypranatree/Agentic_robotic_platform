@@ -254,7 +254,9 @@ const extOf = (name: string): string => name.slice(name.lastIndexOf('.')).toLowe
 const pathOf = (f: File): string => f.webkitRelativePath || f.name;
 
 function setUploadInputs(enabled: boolean): void {
-  for (const el of [robotFolderEl, cameraUsdEl, cameraUrdfEl]) el.disabled = !enabled;
+  for (const id of ['robot-folder', 'camera-usd', 'camera-urdf', 'robot-path', 'robot-path-go', 'camera-path', 'camera-path-go']) {
+    (document.getElementById(id) as HTMLInputElement | HTMLButtonElement).disabled = !enabled;
+  }
 }
 
 async function sendFile(id: string, path: string, file: File): Promise<string | undefined> {
@@ -279,6 +281,24 @@ async function sendAll(id: string, files: File[], prefix: string, what: string):
   return undefined;
 }
 
+async function afterRobotUploaded(id: string): Promise<void> {
+  const info = await call('inspect_upload', { upload_id: id });
+  if (info.error) {
+    uploadStatusEl.textContent = info.error;
+    return;
+  }
+  uploadId = id;
+  uploadStatusEl.textContent = [
+    `${info.robot}: ${info.movable_joints.length} movable joints.`,
+    info.end_effector ? `End effector: ${info.end_effector}.` : 'End effector unclear: the agents will say what they need.',
+    'Now add the camera (step 2).',
+    ...(info.warnings as string[]),
+  ].join('\n');
+  cameraUsdEl.value = '';
+  cameraUrdfEl.value = '';
+  cameraStepEl.hidden = false;
+}
+
 async function uploadRobot(): Promise<void> {
   const folder = Array.from(robotFolderEl.files ?? []);
   if (!folder.length || jobRunning) return;
@@ -292,26 +312,22 @@ async function uploadRobot(): Promise<void> {
       uploadStatusEl.textContent = error;
       return;
     }
-    const info = await call('inspect_upload', { upload_id: id });
-    if (info.error) {
-      uploadStatusEl.textContent = info.error;
-      return;
-    }
-    uploadId = id;
-    uploadStatusEl.textContent = [
-      `${info.robot}: ${info.movable_joints.length} movable joints.`,
-      info.end_effector ? `End effector: ${info.end_effector}.` : 'End effector unclear: the agents will say what they need.',
-      'Now add the camera (step 2).',
-      ...(info.warnings as string[]),
-    ].join('\n');
-    cameraUsdEl.value = '';
-    cameraUrdfEl.value = '';
-    cameraStepEl.hidden = false;
+    await afterRobotUploaded(id);
   } catch (err) {
     uploadStatusEl.textContent = `Upload failed: ${err}`;
   } finally {
     setBusy(false);
   }
+}
+
+async function startJob(cameraPath: string, kind: string): Promise<void> {
+  const job = await call('submit_job', { upload_id: uploadId, camera: cameraPath });
+  if (job.error) {
+    uploadStatusEl.textContent = job.error;
+    return;
+  }
+  uploadStatusEl.textContent = `Camera uploaded (${kind}). Agents started for ${job.robot_key}.`;
+  followJob(job.job_id);
 }
 
 async function uploadCameraAndStart(files: File[], kind: 'usd' | 'urdf'): Promise<void> {
@@ -339,13 +355,7 @@ async function uploadCameraAndStart(files: File[], kind: 'usd' | 'urdf'): Promis
       }
       cameraPath = `camera/${pathOf(urdfs[0])}`;
     }
-    const job = await call('submit_job', { upload_id: uploadId, camera: cameraPath });
-    if (job.error) {
-      uploadStatusEl.textContent = job.error;
-      return;
-    }
-    uploadStatusEl.textContent = `Camera uploaded (${kind}). Agents started for ${job.robot_key}.`;
-    followJob(job.job_id);
+    await startJob(cameraPath, kind);
   } catch (err) {
     uploadStatusEl.textContent = `Camera upload failed: ${err}`;
   } finally {
@@ -387,3 +397,46 @@ function followJob(jobId: string): void {
 robotFolderEl.onchange = uploadRobot;
 cameraUsdEl.onchange = () => uploadCameraAndStart(Array.from(cameraUsdEl.files ?? []), 'usd');
 cameraUrdfEl.onchange = () => uploadCameraAndStart(Array.from(cameraUrdfEl.files ?? []), 'urdf');
+
+// A path typed or pasted from the file manager: the sim reads it from your (read-only) home folder.
+function pathButton(inputEl: HTMLInputElement, go: (path: string) => Promise<void>): void {
+  const button = document.getElementById(inputEl.id + '-go') as HTMLButtonElement;
+  const submit = async () => {
+    const path = inputEl.value.trim();
+    if (!path || jobRunning) return;
+    setBusy(true);
+    try {
+      await go(path);
+    } catch (err) {
+      uploadStatusEl.textContent = `Could not use that path: ${err}`;
+    } finally {
+      setBusy(false);
+      if (jobRunning) setUploadInputs(false);
+    }
+  };
+  button.onclick = submit;
+  inputEl.onkeydown = (e) => { if (e.key === 'Enter') submit(); };
+}
+
+pathButton(document.getElementById('robot-path') as HTMLInputElement, async (path) => {
+  cameraStepEl.hidden = true;
+  jobLogEl.hidden = true;
+  uploadStatusEl.textContent = 'Reading the folder...';
+  const got = await call('import_path', { path, kind: 'robot' });
+  if (got.error) {
+    uploadStatusEl.textContent = got.error;
+    return;
+  }
+  await afterRobotUploaded(got.upload_id);
+});
+
+pathButton(document.getElementById('camera-path') as HTMLInputElement, async (path) => {
+  if (!uploadId) return;
+  uploadStatusEl.textContent = 'Reading the camera...';
+  const got = await call('import_path', { path, kind: 'camera', upload_id: uploadId });
+  if (got.error) {
+    uploadStatusEl.textContent = got.error;
+    return;
+  }
+  await startJob(got.camera, extOf(got.camera) === '.urdf' ? 'urdf' : 'usd');
+});

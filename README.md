@@ -183,7 +183,7 @@ Add a `RobotSpec` to `lib/agentic_robotics/robot_registry.py` (joint names, limi
 
 ## Upload a robot and a camera (agent pipeline)
 
-In the dashboard, **Add robot** is a two-entry list (reBot arm, SO-101 arm). Under **Upload a robot**, pick the robot's URDF folder (URDF + meshes). Only after that does the camera step appear: a camera **USD file**, or a camera **URDF folder** (the RealSense in `urdf/` is one). Picking the camera queues a job and the agents take over:
+In the dashboard, **Add robot** is a two-entry list (reBot arm, SO-101 arm). Under **Upload a robot**, pick the robot's URDF folder (URDF + meshes). Only after that does the camera step appear: a camera **USD file**, or a camera **URDF folder** (the RealSense in `urdf/` is one). Instead of the folder picker you can paste a path from the file manager (e.g. `/home/you/robots/piper`, a robot folder or its `.urdf`; for the camera a USD file or a URDF folder) and press **Use path**. The sim reads your home folder through a read-only mount (`docker-compose.yml`: `${HOME}:/host_home:ro`), only inside it, never through symlinks or hidden folders such as `.ssh`, and copies only URDF/mesh/image/USD files under the same limits as an upload. Picking the camera queues a job and the agents take over:
 
 ```
 dashboard --job--> jobs/<id>/ --> scripts/agent_watcher.py (host) --> claude -p --agent robot-orchestrator-agent

@@ -10,8 +10,11 @@ services:
       # Model for "Let the agent build it": any OpenAI-compatible server (Ollama by default).
       - AGENT_BASE_URL=${AGENT_BASE_URL:-http://localhost:11434/v1}
       - AGENT_MODEL=${AGENT_MODEL:-}
+      # Lets the dashboard take a robot/camera from a path typed in the file manager (read-only, see import_path).
+      - HOST_HOME=${HOME}
     volumes:
       - ./:/workspace/agentic_robotics
+      - ${HOME}:/host_home:ro
     # WebRTC livestream (TCP 49100 signaling, UDP 47998 media) does not work
     # through Docker's bridge-mode port mapping -- NVIDIA documents host
     # networking as required. The dashboard + command bridge is on 8765.

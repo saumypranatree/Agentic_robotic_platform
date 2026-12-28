@@ -15,6 +15,7 @@ instead, which never touches the crashing native-window path.
 
 import argparse
 import os
+import time
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -186,6 +187,23 @@ def _build_robot(upload_id: str, key: str, display_name: str, mount_link: str, u
         return {"error": str(exc)}
 
 
+def _import_path(path: str, kind: str, upload_id: str | None = None) -> dict:
+    """Copy a robot folder or camera from a path on the user's machine into an upload (see upload.import_path)."""
+    from agentic_robotics import upload
+    first = upload_id is None
+    if first:
+        upload_id = f"u{int(time.time() * 1000):x}"
+    try:
+        out = upload.import_path(upload_id, path, kind, host_home=os.environ.get("HOST_HOME", ""))
+    except upload.UploadError as exc:
+        if first:
+            upload.delete_upload(upload_id)  # nothing half-imported is left behind
+        return {"error": str(exc)}
+    upload.open_permissions(upload.upload_dir(upload_id))
+    step(f"Imported {kind} from {path}: {out['files']} file(s)")
+    return out
+
+
 def _submit_job(upload_id: str, camera: str, xyz: str = "0 0 0", rpy: str = "0 0 0") -> dict:
     """Queue the agent pipeline (a host watcher runs the orchestrator agent) for an uploaded
     robot + camera. Everything the agents are told is validated here, not taken from the browser."""
@@ -252,6 +270,7 @@ for name, fn in {
     "check_stability": _check_stability,
     "inspect_upload": _inspect_upload,
     "build_robot": _build_robot,
+    "import_path": _import_path,
     "submit_job": _submit_job,
     "job_status": _job_status,
     "shutdown": _shutdown,
