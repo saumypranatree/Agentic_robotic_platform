@@ -157,3 +157,75 @@ def show(camera_path: str) -> str:
 
 def reset_view() -> str:
     return show(DEFAULT_VIEW)
+
+
+def _world(stage, path):
+    from pxr import UsdGeom
+
+    return UsdGeom.XformCache().GetLocalToWorldTransform(stage.GetPrimAtPath(path))
+
+
+def mount_frame(stage, camera_path: str) -> str | None:
+    """The robot link the camera is fixed to: the first rigid body above the camera prim; when that body is the
+    camera device's own link (a merged camera URDF), the body on the other end of the joint that holds it."""
+    from pxr import Usd, UsdPhysics
+
+    prim = stage.GetPrimAtPath(camera_path)
+    body = prim
+    while body.IsValid() and not body.HasAPI(UsdPhysics.RigidBodyAPI):
+        body = body.GetParent()
+    if not body.IsValid():
+        body = None
+    if body is None:
+        return None
+    if not body.GetName().startswith(CAMERA_PREFIX):
+        return str(body.GetPath())
+    for p in Usd.PrimRange(stage.GetPseudoRoot(), Usd.TraverseInstanceProxies()):
+        if p.IsA(UsdPhysics.Joint):
+            j = UsdPhysics.Joint(p)
+            b0, b1 = j.GetBody0Rel().GetTargets(), j.GetBody1Rel().GetTargets()
+            if b0 and b1 and b1[0] == body.GetPath():
+                return str(b0[0])
+    return str(body.GetPath())
+
+
+def relative_pose(stage, link_path: str, camera_path: str) -> tuple[list[float], list[float]]:
+    """T_link_camera = inverse(T_world_link) * T_world_camera, as (xyz in m, rotation matrix rows flattened)."""
+    rel = _world(stage, camera_path) * _world(stage, link_path).GetInverse()
+    return list(rel.ExtractTranslation()), [v for row in rel.ExtractRotationMatrix() for v in row]
+
+
+def pose_error(a: tuple, b: tuple) -> dict:
+    """Position difference in mm and rotation difference in degrees between two relative poses."""
+    import math
+
+    pos = math.sqrt(sum((x - y) ** 2 for x, y in zip(a[0], b[0]))) * 1000.0
+    ra = [a[1][i * 3:(i + 1) * 3] for i in range(3)]
+    rb = [b[1][i * 3:(i + 1) * 3] for i in range(3)]
+    trace = sum(ra[k][j] * rb[k][j] for k in range(3) for j in range(3))
+    ang = math.degrees(math.acos(max(-1.0, min(1.0, (trace - 1.0) / 2.0))))
+    return {"position_mm": round(pos, 3), "orientation_deg": round(ang, 3)}
+
+
+def capture(camera_path: str, out_path: str, resolution=(640, 480), steps: int = 12) -> dict:
+    """Render one RGB frame from the camera prim and save it as a PNG (needs the running sim)."""
+    import numpy as np
+    from isaacsim.core.api import SimulationContext
+    from isaacsim.sensors.camera import Camera
+    from PIL import Image
+
+    cam = Camera(prim_path=camera_path, resolution=resolution)
+    cam.initialize()
+    sim = SimulationContext.instance()
+    frame = None
+    for _ in range(steps):  # the first frames of a new render product are empty
+        sim.step(render=True)
+        frame = cam.get_rgba()
+    if frame is None or getattr(frame, "size", 0) == 0:
+        return {"ok": False, "error": "the camera returned no frame"}
+    img = np.asarray(frame)
+    if img.dtype != np.uint8:
+        img = np.clip(img * (255.0 if img.max() <= 1.0 else 1.0), 0, 255).astype(np.uint8)
+    Image.fromarray(img[..., :3]).save(out_path)
+    return {"ok": True, "path": out_path, "shape": list(img.shape), "std": round(float(img[..., :3].std()), 2),
+            "nonblank": bool(img[..., :3].std() > 1.0)}

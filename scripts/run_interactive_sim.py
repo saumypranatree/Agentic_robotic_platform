@@ -151,6 +151,39 @@ def _view_camera(robot: str, camera: str | None = None) -> dict:
     return found
 
 
+def _capture_camera(robot: str, camera: str | None = None, label: str | None = None) -> dict:
+    """Save a PNG from the robot's camera and check the camera really follows its mount link: its pose relative to
+    that link must not change when the arm moves (T_world_camera = T_world_link x T_link_camera)."""
+    entry = _require_onboarded(robot)
+    if entry is None:
+        return {"error": f"'{robot}' has not been onboarded yet in this session. Call onboard_robot first."}
+    stage = get_current_stage()
+    found = camera_view.view_path(stage, get_robot(robot).mount_prim, camera)
+    if "error" in found:
+        return found
+    cam = found["camera"]
+    link = camera_view.mount_frame(stage, cam)
+    out = Path(__file__).resolve().parents[1] / "runs" / "captures"
+    out.mkdir(parents=True, exist_ok=True)
+    result = {"camera": cam, "created": found["created"], "mount_link": link, "pose": camera_view.pose(stage, cam)}
+    home = entry.controller.get_joint_state()
+    rel0 = camera_view.relative_pose(stage, link, cam) if link else None
+    errors = []
+    names, pos = home["joint_names"], list(home["positions"])
+    for i in sorted({0, min(3, len(pos) - 1)}):  # the base joint and a mid-arm joint, each moved a little
+        target = list(pos)
+        target[i] += 0.4
+        entry.controller.move_to(target, duration_s=2.0)
+        if rel0:
+            errors.append({"joint": names[i], **camera_view.pose_error(rel0, camera_view.relative_pose(stage, link, cam))})
+    entry.controller.move_to(pos, duration_s=2.0)
+    result["follows_mount_link"] = errors
+    shot = camera_view.capture(cam, str(out / f"{label or robot}.png"))
+    result["image"] = shot
+    step(f"Captured {cam}: " + (f"{shot['path']} (non-blank: {shot['nonblank']})" if shot.get("ok") else str(shot)))
+    return result
+
+
 def _view_reset() -> dict:
     return {"camera": camera_view.reset_view()}
 
@@ -327,6 +360,7 @@ for name, fn in {
     "camera_info": _camera_info,
     "view_camera": _view_camera,
     "view_reset": _view_reset,
+    "capture_camera": _capture_camera,
     "submit_job": _submit_job,
     "job_status": _job_status,
     "shutdown": _shutdown,

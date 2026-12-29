@@ -1,0 +1,2515 @@
+{
+ "piper__none": {
+  "run": "piper__none",
+  "robot": "piper",
+  "camera": "none",
+  "restart_s": 18.6,
+  "upload": {
+   "upload_id": "u1a2bdd794a3",
+   "files": 78,
+   "bytes": 24758224
+  },
+  "job": {
+   "job_id": "j26122818091258b2",
+   "robot_key": "piper_description_5",
+   "camera_kind": null
+  },
+  "job_status": "ok",
+  "agent_log": "/home/saumy/agentic_robotics/jobs/j26122818091258b2/agent.log",
+  "result": {
+   "status": "ok",
+   "robot_key": "piper_description_5",
+   "stages": {
+    "intake": {
+     "links": 9,
+     "movable_joints": 8,
+     "end_effector": "link6",
+     "camera": false,
+     "warnings": [
+      "mimic joints present: they are driven as independent joints here, not mirrored"
+     ]
+    },
+    "build": {
+     "usd_path": "/home/saumy/agentic_robotics/usd/robots/custom/piper_description_5/piper_description_5.usd",
+     "usd_joint_count": 8,
+     "camera_attached": false,
+     "warnings": [
+      "mimic joints are driven as independent joints, not mirrored",
+      "importer mimic constraint on joint8 removed; independent joint with URDF limits and a drive"
+     ]
+    },
+    "onboard": {
+     "num_dof": 8,
+     "dof_match_expected": true,
+     "drives_configured": true,
+     "table_in_scene": true,
+     "position": [
+      0.33,
+      0.0,
+      0.4
+     ]
+    },
+    "physics": {
+     "ok": true,
+     "issues": [],
+     "gravity": 9.81,
+     "rigid_bodies": 9,
+     "colliders": 11,
+     "gap_to_support_m": 0.0
+    },
+    "controller": {
+     "test_move_ok": true,
+     "max_error_rad": 0.0131,
+     "blocked": [],
+     "home_run": false
+    },
+    "validate": {
+     "ok": true,
+     "issues": [],
+     "causes": [],
+     "max_tracking_error_rad": 0.0177
+    }
+   },
+   "summary": "Built and onboarded the Piper arm with its two-finger gripper (8 joints, no camera), and all six stages passed with no issues. The one caveat is that the mimic finger joint8 is now driven independently of joint7.",
+   "actions_seen": [
+    "build_robot",
+    "check_physics",
+    "check_stability",
+    "get_joint_state",
+    "get_scene_state",
+    "inspect_upload",
+    "onboard_robot",
+    "test_move"
+   ]
+  },
+  "agent_run": "agent run finished: success, 27 turns, $0.25",
+  "on_stage": [
+   "piper_description_5"
+  ],
+  "robot_key": "piper_description_5",
+  "seconds": 91.0
+ },
+ "piper__realsense": {
+  "run": "piper__realsense",
+  "robot": "piper",
+  "camera": "realsense",
+  "restart_s": 18.5,
+  "upload": {
+   "upload_id": "u1a2bdd8f7f3",
+   "files": 78,
+   "bytes": 24758224
+  },
+  "camera_import": {
+   "upload_id": "u1a2bdd8f7f3",
+   "files": 10,
+   "bytes": 45996126,
+   "camera": "camera/realsense-d435i-urdf/realsense-d435i/realsense-d435i.urdf"
+  },
+  "job": {
+   "job_id": "j261228181042bbaa",
+   "robot_key": "piper_description_6",
+   "camera_kind": "urdf"
+  },
+  "job_status": "ok",
+  "agent_log": "/home/saumy/agentic_robotics/jobs/j261228181042bbaa/agent.log",
+  "result": {
+   "status": "ok",
+   "robot_key": "piper_description_6",
+   "stages": {
+    "intake": {
+     "upload_id": "u1a2bdd8f7f3",
+     "links": 9,
+     "movable_joints": 8,
+     "mount_link": "link6",
+     "camera": "camera/realsense-d435i-urdf/realsense-d435i/realsense-d435i.urdf"
+    },
+    "build": {
+     "usd_path": "/home/saumy/agentic_robotics/usd/robots/custom/piper_description_6/piper_description_6.usd",
+     "usd_joint_count": 8,
+     "camera_attached": true,
+     "placement": {
+      "mode": "auto",
+      "face": "+z",
+      "mount_xyz": "-0.00479 0 0.09206"
+     },
+     "warnings": [
+      "mimic joints present: they are driven as independent joints here, not mirrored",
+      "mimic joint(s) ['joint8']: the importer's mimic constraint was removed; they are independent joints with their URDF limits and a drive",
+      "camera URDF gives geometry only: no render camera prim was created"
+     ]
+    },
+    "onboard": {
+     "num_dof": 8,
+     "dof_match_expected": true,
+     "drives_configured": true,
+     "table_and_robot_in_scene": true
+    },
+    "physics": {
+     "ok": true,
+     "issues": [],
+     "gravity_m_s2": 9.81,
+     "rigid_bodies": 10,
+     "colliders": 12,
+     "max_attachment_gap_m": 0.0,
+     "gap_to_support_m": 0.0
+    },
+    "controller": {
+     "test_move_ok": true,
+     "max_error_rad": 0.0131,
+     "blocked": [],
+     "home_called": false
+    },
+    "validate": {
+     "ok": true,
+     "causes": [],
+     "issues": [],
+     "max_tracking_error_rad": 0.0177
+    }
+   },
+   "summary": "Built and onboarded piper_description_6, an AgileX Piper with a RealSense D435i (geometry only, no render camera) on link6; all six stages passed with no reported issues. From the bounding boxes, the camera appears to overlap the gripper fingers' space, which no check flagged, so check it in the viewport.",
+   "actions_seen": [
+    "build_robot",
+    "check_physics",
+    "check_stability",
+    "get_joint_state",
+    "get_scene_state",
+    "inspect_upload",
+    "onboard_robot",
+    "test_move"
+   ]
+  },
+  "agent_run": "agent run finished: success, 27 turns, $0.28",
+  "on_stage": [
+   "piper_description_6"
+  ],
+  "robot_key": "piper_description_6",
+  "camera_check": {
+   "camera": "/World/PiperDescription6/root_joint/cam_d435i/view_camera",
+   "created": true,
+   "mount_link": "/World/PiperDescription6/root_joint/link6",
+   "pose": {
+    "position_m": [
+     0.421,
+     0.0964,
+     0.4498
+    ],
+    "looks_along": [
+     0.363,
+     0.445,
+     -0.819
+    ]
+   },
+   "follows_mount_link": [
+    {
+     "joint": "joint1",
+     "position_mm": 0.0,
+     "orientation_deg": 0.0
+    },
+    {
+     "joint": "joint4",
+     "position_mm": 0.0,
+     "orientation_deg": 0.0
+    }
+   ],
+   "image": {
+    "ok": true,
+    "path": "/workspace/agentic_robotics/runs/captures/piper__realsense.png",
+    "shape": [
+     480,
+     640,
+     4
+    ],
+    "std": 71.57,
+    "nonblank": true
+   }
+  },
+  "seconds": 111.4
+ },
+ "piper__orbbec": {
+  "run": "piper__orbbec",
+  "robot": "piper",
+  "camera": "orbbec",
+  "restart_s": 18.4,
+  "upload": {
+   "upload_id": "u1a2bddaaa95",
+   "files": 78,
+   "bytes": 24758224
+  },
+  "camera_import": {
+   "upload_id": "u1a2bddaaa95",
+   "files": 1,
+   "bytes": 13763220,
+   "camera": "camera/Orbbec_Gemini335L_Depth_09_26_2025.usd"
+  },
+  "job": {
+   "job_id": "j26122818123478a9",
+   "robot_key": "piper_description_7",
+   "camera_kind": "usd"
+  },
+  "job_status": "ok",
+  "agent_log": "/home/saumy/agentic_robotics/jobs/j26122818123478a9/agent.log",
+  "result": {
+   "status": "ok",
+   "robot_key": "piper_description_7",
+   "stages": {
+    "intake": {
+     "mount_link": "link6",
+     "movable_joints": 8,
+     "camera": "camera/Orbbec_Gemini335L_Depth_09_26_2025.usd"
+    },
+    "build": {
+     "usd_path": "/home/saumy/agentic_robotics/usd/robots/custom/piper_description_7/piper_description_7.usd",
+     "usd_joint_count": 8,
+     "camera_attached": true,
+     "placement": {
+      "mode": "auto",
+      "face": "+z",
+      "mount_xyz": "-0.00475 0 0.08261"
+     },
+     "warnings": [
+      "mimic joints present: driven as independent joints, not mirrored",
+      "importer mimic constraint on joint8 removed; independent joint with URDF limits and a drive",
+      "camera geometry was 0.99 m from its own origin: re-centred on the mount frame"
+     ]
+    },
+    "onboard": {
+     "num_dof": 8,
+     "dof_match_expected": true,
+     "drives_configured": true,
+     "table_and_robot_in_scene": true
+    },
+    "physics": {
+     "ok": true,
+     "issues": [],
+     "gravity": 9.81,
+     "rigid_bodies": 10,
+     "colliders": 12,
+     "max_attachment_gap_m": 0.0,
+     "gap_to_support_m": 0.0
+    },
+    "controller": {
+     "test_move_ok": true,
+     "max_error_rad": 0.0131,
+     "blocked": []
+    },
+    "validate": {
+     "ok": true,
+     "issues": [],
+     "causes": [],
+     "max_tracking_error": 0.0177
+    }
+   },
+   "summary": "Built and onboarded piper_description_7 (8 DOF) with the Orbbec Gemini 335L camera mounted on link6. All stages passed with no physics or stability issues. Camera orientation and rendering were not verified, and the simulated camera mass is only 0.1 g.",
+   "actions_seen": [
+    "build_robot",
+    "check_physics",
+    "check_stability",
+    "get_joint_state",
+    "get_scene_state",
+    "inspect_upload",
+    "onboard_robot",
+    "test_move"
+   ]
+  },
+  "agent_run": "agent run finished: success, 27 turns, $0.26",
+  "on_stage": [
+   "piper_description_7"
+  ],
+  "robot_key": "piper_description_7",
+  "camera_check": {
+   "camera": "/World/PiperDescription7/root_joint/cam_camera_mount/camera_asset/model/camera_rgb/Camera_rgb",
+   "created": false,
+   "mount_link": "/World/PiperDescription7/root_joint/link6",
+   "pose": {
+    "position_m": [
+     0.4695,
+     0.1389,
+     0.5071
+    ],
+    "looks_along": [
+     0.391,
+     0.725,
+     0.567
+    ]
+   },
+   "follows_mount_link": [
+    {
+     "joint": "joint1",
+     "position_mm": 0.0,
+     "orientation_deg": 0.0
+    },
+    {
+     "joint": "joint4",
+     "position_mm": 0.0,
+     "orientation_deg": 0.0
+    }
+   ],
+   "image": {
+    "ok": true,
+    "path": "/workspace/agentic_robotics/runs/captures/piper__orbbec.png",
+    "shape": [
+     480,
+     640,
+     4
+    ],
+    "std": 26.85,
+    "nonblank": true
+   }
+  },
+  "seconds": 101.0
+ },
+ "arx_l5__none": {
+  "run": "arx_l5__none",
+  "robot": "arx_l5",
+  "camera": "none",
+  "restart_s": 18.5,
+  "upload": {
+   "upload_id": "u1a2bddc356f",
+   "files": 11,
+   "bytes": 11352395
+  },
+  "job": {
+   "job_id": "j261228181415bbe7",
+   "robot_key": "arx_l5_6",
+   "camera_kind": null
+  },
+  "job_status": "ok",
+  "agent_log": "/home/saumy/agentic_robotics/jobs/j261228181415bbe7/agent.log",
+  "result": {
+   "status": "ok",
+   "robot_key": "arx_l5_6",
+   "stages": {
+    "intake": {
+     "links": 9,
+     "movable_joints": 8,
+     "end_effector": "link6",
+     "camera": null
+    },
+    "build": {
+     "usd_path": "/home/saumy/agentic_robotics/usd/robots/custom/arx_l5_6/arx_l5_6.usd",
+     "usd_joint_count": 8,
+     "camera_attached": false,
+     "warnings": [
+      "mimic joints present: driven as independent joints, not mirrored",
+      "joint8: no effort limit, assumed 10.0 (drive gains approximate)",
+      "importer mimic constraint on joint7 removed; independent joint with URDF limits and a drive"
+     ]
+    },
+    "onboard": {
+     "num_dof": 8,
+     "dof_match_expected": true,
+     "drives_configured": true,
+     "table_in_scene": true,
+     "prim_path": "/World/ArxL56"
+    },
+    "physics": {
+     "ok": true,
+     "issues": [],
+     "gravity": 9.81,
+     "rigid_bodies": 9,
+     "colliders": 13,
+     "max_attachment_gap_m": 0.0,
+     "gap_to_support_m": 0.0
+    },
+    "controller": {
+     "test_move_ok": true,
+     "max_error": 0.00158,
+     "blocked": [],
+     "home_run": false
+    },
+    "validate": {
+     "ok": true,
+     "issues": [],
+     "causes": [],
+     "max_tracking_error": 0.00214
+    }
+   },
+   "summary": "The ARX L5 was built without a camera as arx_l5_6 and onboarded on the table. All six stages passed with no physics or stability issues. The two gripper fingers are driven independently, and joint8's drive gains rest on an assumed effort limit.",
+   "actions_seen": [
+    "build_robot",
+    "check_physics",
+    "check_stability",
+    "get_joint_state",
+    "get_scene_state",
+    "inspect_upload",
+    "onboard_robot",
+    "test_move"
+   ]
+  },
+  "agent_run": "agent run finished: success, 27 turns, $0.25",
+  "on_stage": [
+   "arx_l5_6"
+  ],
+  "robot_key": "arx_l5_6",
+  "seconds": 90.2
+ },
+ "arx_l5__realsense": {
+  "run": "arx_l5__realsense",
+  "robot": "arx_l5",
+  "camera": "realsense",
+  "restart_s": 18.2,
+  "upload": {
+   "upload_id": "u1a2bddd949a",
+   "files": 11,
+   "bytes": 11352395
+  },
+  "camera_import": {
+   "upload_id": "u1a2bddd949a",
+   "files": 10,
+   "bytes": 45996126,
+   "camera": "camera/realsense-d435i-urdf/realsense-d435i/realsense-d435i.urdf"
+  },
+  "job": {
+   "job_id": "j26122818154569ec",
+   "robot_key": "arx_l5_7",
+   "camera_kind": "urdf"
+  },
+  "job_status": "ok",
+  "agent_log": "/home/saumy/agentic_robotics/jobs/j26122818154569ec/agent.log",
+  "result": {
+   "status": "ok",
+   "robot_key": "arx_l5_7",
+   "stages": {
+    "intake": {
+     "mount_link": "link6",
+     "movable_joints": 8,
+     "camera": "camera/realsense-d435i-urdf/realsense-d435i/realsense-d435i.urdf"
+    },
+    "build": {
+     "usd_path": "/home/saumy/agentic_robotics/usd/robots/custom/arx_l5_7/arx_l5_7.usd",
+     "usd_joint_count": 8,
+     "camera_attached": true,
+     "placement": {
+      "face": "+x",
+      "mount_xyz": "0.12891 0 0.04953"
+     },
+     "warnings": [
+      "mimic joints driven as independent joints",
+      "joint8 had no effort limit, assumed 10.0",
+      "joint7 importer mimic constraint removed",
+      "camera URDF is geometry only, no render camera prim"
+     ]
+    },
+    "onboard": {
+     "num_dof": 8,
+     "dof_match_expected": true,
+     "drives_configured": true,
+     "table_and_robot_in_scene": true
+    },
+    "physics": {
+     "ok": true,
+     "issues": [],
+     "rigid_bodies": 11,
+     "colliders": 15,
+     "gap_to_support_m": 0.0
+    },
+    "controller": {
+     "test_move_ok": true,
+     "max_error": 0.00156,
+     "blocked": []
+    },
+    "validate": {
+     "ok": true,
+     "issues": [],
+     "causes": [],
+     "max_tracking_error": 0.00215
+    }
+   },
+   "summary": "ARX L5 was built with a RealSense D435i on link6 and onboarded, and all six stages passed with no issues. The camera is geometry only (no render camera), and its clearance from the gripper fingers and its facing direction still need a visual check.",
+   "actions_seen": [
+    "build_robot",
+    "check_physics",
+    "check_stability",
+    "get_joint_state",
+    "get_scene_state",
+    "inspect_upload",
+    "onboard_robot",
+    "test_move"
+   ]
+  },
+  "agent_run": "agent run finished: success, 27 turns, $0.27",
+  "on_stage": [
+   "arx_l5_7"
+  ],
+  "robot_key": "arx_l5_7",
+  "camera_check": {
+   "camera": "/World/ArxL57/root_joint/cam_d435i/view_camera",
+   "created": true,
+   "mount_link": "/World/ArxL57/root_joint/link6",
+   "pose": {
+    "position_m": [
+     0.6111,
+     0.1305,
+     0.8752
+    ],
+    "looks_along": [
+     0.879,
+     0.295,
+     0.376
+    ]
+   },
+   "follows_mount_link": [
+    {
+     "joint": "joint1",
+     "position_mm": 0.0,
+     "orientation_deg": 0.0
+    },
+    {
+     "joint": "joint4",
+     "position_mm": 0.0,
+     "orientation_deg": 0.0
+    }
+   ],
+   "image": {
+    "ok": true,
+    "path": "/workspace/agentic_robotics/runs/captures/arx_l5__realsense.png",
+    "shape": [
+     480,
+     640,
+     4
+    ],
+    "std": 41.06,
+    "nonblank": true
+   }
+  },
+  "seconds": 108.2
+ },
+ "arx_l5__orbbec": {
+  "run": "arx_l5__orbbec",
+  "robot": "arx_l5",
+  "camera": "orbbec",
+  "restart_s": 18.5,
+  "upload": {
+   "upload_id": "u1a2bddf3cb3",
+   "files": 11,
+   "bytes": 11352395
+  },
+  "camera_import": {
+   "upload_id": "u1a2bddf3cb3",
+   "files": 1,
+   "bytes": 13763220,
+   "camera": "camera/Orbbec_Gemini335L_Depth_09_26_2025.usd"
+  },
+  "job": {
+   "job_id": "j2612281817331c53",
+   "robot_key": "arx_l5_8",
+   "camera_kind": "usd"
+  },
+  "job_status": "ok",
+  "agent_log": "/home/saumy/agentic_robotics/jobs/j2612281817331c53/agent.log",
+  "result": {
+   "status": "ok",
+   "robot_key": "arx_l5_8",
+   "stages": {
+    "intake": {
+     "movable_joints": 8,
+     "mount_link": "link6",
+     "camera": "camera/Orbbec_Gemini335L_Depth_09_26_2025.usd"
+    },
+    "build": {
+     "usd_path": "/home/saumy/agentic_robotics/usd/robots/custom/arx_l5_8/arx_l5_8.usd",
+     "usd_joint_count": 8,
+     "camera_attached": true,
+     "placement": {
+      "mode": "auto",
+      "face": "+x",
+      "mount_xyz": "0.14601 0 0.037"
+     },
+     "warnings": [
+      "mimic joints present: driven as independent joints",
+      "joint8 has no effort limit, assumed 10.0",
+      "joint7 importer mimic constraint removed",
+      "camera geometry was 0.99 m from its origin, re-centred on the mount frame"
+     ]
+    },
+    "onboard": {
+     "num_dof": 8,
+     "dof_match_expected": true,
+     "drives_configured": true,
+     "table_and_robot_in_scene": true
+    },
+    "physics": {
+     "ok": true,
+     "issues": [],
+     "gravity": 9.81,
+     "rigid_bodies": 10,
+     "gap_to_support_m": 0.0
+    },
+    "controller": {
+     "test_move_ok": true,
+     "max_error_rad": 0.0016,
+     "blocked": []
+    },
+    "validate": {
+     "ok": true,
+     "issues": [],
+     "causes": [],
+     "tracking_max_error_rad": 0.0021
+    }
+   },
+   "summary": "ARX L5 was built with the Orbbec Gemini 335L on link6 and passed all six stages with no physics or stability issues. The camera's orientation and its clearance from the gripper fingers have not been checked visually.",
+   "actions_seen": [
+    "build_robot",
+    "check_physics",
+    "check_stability",
+    "get_joint_state",
+    "get_scene_state",
+    "inspect_upload",
+    "onboard_robot",
+    "test_move"
+   ]
+  },
+  "agent_run": "agent run finished: success, 27 turns, $0.28",
+  "on_stage": [
+   "arx_l5_8"
+  ],
+  "robot_key": "arx_l5_8",
+  "camera_check": {
+   "camera": "/World/ArxL58/root_joint/cam_camera_mount/camera_asset/model/camera_rgb/Camera_rgb",
+   "created": false,
+   "mount_link": "/World/ArxL58/root_joint/link6",
+   "pose": {
+    "position_m": [
+     0.5259,
+     0.1506,
+     0.9186
+    ],
+    "looks_along": [
+     -0.474,
+     0.438,
+     0.764
+    ]
+   },
+   "follows_mount_link": [
+    {
+     "joint": "joint1",
+     "position_mm": 0.0,
+     "orientation_deg": 0.0
+    },
+    {
+     "joint": "joint4",
+     "position_mm": 0.0,
+     "orientation_deg": 0.0
+    }
+   ],
+   "image": {
+    "ok": true,
+    "path": "/workspace/agentic_robotics/runs/captures/arx_l5__orbbec.png",
+    "shape": [
+     480,
+     640,
+     4
+    ],
+    "std": 3.08,
+    "nonblank": true
+   }
+  },
+  "seconds": 110.8
+ },
+ "panda__none": {
+  "run": "panda__none",
+  "robot": "panda",
+  "camera": "none",
+  "restart_s": 18.2,
+  "upload": {
+   "upload_id": "u1a2bde0ec1c",
+   "files": 68,
+   "bytes": 34309998
+  },
+  "job": {
+   "job_id": "j2612281819249c21",
+   "robot_key": "panda_7",
+   "camera_kind": null
+  },
+  "job_status": "ok",
+  "agent_log": "/home/saumy/agentic_robotics/jobs/j2612281819249c21/agent.log",
+  "result": {
+   "status": "ok",
+   "robot_key": "panda_7",
+   "stages": {
+    "intake": {
+     "movable_joints": 9,
+     "links": 11,
+     "end_effector": "hand",
+     "camera": null
+    },
+    "build": {
+     "usd_path": "/home/saumy/agentic_robotics/usd/robots/custom/panda_7/panda_7.usd",
+     "usd_joint_count": 9,
+     "camera_attached": false,
+     "warnings": [
+      "mimic joints present: they are driven as independent joints here, not mirrored",
+      "mimic joint(s) ['finger_joint1']: the importer's mimic constraint (wrong axis, no limits, no drive) was removed; they are independent joints with their URDF limits and a drive"
+     ]
+    },
+    "onboard": {
+     "num_dof": 9,
+     "dof_match_expected": true,
+     "drives_configured": true,
+     "table_and_robot_in_scene": true
+    },
+    "physics": {
+     "ok": true,
+     "issues": [],
+     "gravity": 9.81,
+     "rigid_bodies": 11,
+     "colliders": "every link has at least one",
+     "gap_to_support_m": 0.0
+    },
+    "controller": {
+     "test_move_ok": true,
+     "max_error_rad": 0.0019,
+     "blocked": [],
+     "home_run": false
+    },
+    "validate": {
+     "ok": true,
+     "causes": [],
+     "issues": [],
+     "tracking_max_error": 0.0025
+    }
+   },
+   "summary": "Built panda_7 as a 9-joint robot without a camera and onboarded it on the table. All six stages passed with no issues; the only build warnings are that the two finger joints are driven independently and the broken mimic constraint was removed.",
+   "actions_seen": [
+    "build_robot",
+    "check_physics",
+    "check_stability",
+    "get_joint_state",
+    "get_scene_state",
+    "inspect_upload",
+    "onboard_robot",
+    "test_move"
+   ]
+  },
+  "agent_run": "agent run finished: success, 27 turns, $0.26",
+  "on_stage": [
+   "panda_7"
+  ],
+  "robot_key": "panda_7",
+  "seconds": 92.3
+ },
+ "panda__realsense": {
+  "run": "panda__realsense",
+  "robot": "panda",
+  "camera": "realsense",
+  "restart_s": 18.5,
+  "upload": {
+   "upload_id": "u1a2bde255a3",
+   "files": 68,
+   "bytes": 34309998
+  },
+  "camera_import": {
+   "upload_id": "u1a2bde255a3",
+   "files": 10,
+   "bytes": 45996126,
+   "camera": "camera/realsense-d435i-urdf/realsense-d435i/realsense-d435i.urdf"
+  },
+  "job": {
+   "job_id": "j2612281820565826",
+   "robot_key": "panda_8",
+   "camera_kind": "urdf"
+  },
+  "job_status": "ok",
+  "agent_log": "/home/saumy/agentic_robotics/jobs/j2612281820565826/agent.log",
+  "result": {
+   "status": "ok",
+   "robot_key": "panda_8",
+   "stages": {
+    "intake": {
+     "movable_joints": 9,
+     "end_effector": "hand",
+     "mount_link": "hand",
+     "camera": "urdf"
+    },
+    "build": {
+     "usd_path": "/home/saumy/agentic_robotics/usd/robots/custom/panda_8/panda_8.usd",
+     "usd_joint_count": 9,
+     "camera_attached": true,
+     "placement": {
+      "mode": "auto",
+      "face": "+z",
+      "mount_xyz": "-0.00004 -0.00169 0.09106"
+     },
+     "warnings": [
+      "mimic joints present: driven as independent joints, not mirrored",
+      "finger_joint1 mimic constraint removed; independent joint with URDF limits and a drive",
+      "camera URDF gives geometry only: no render camera prim"
+     ]
+    },
+    "onboard": {
+     "num_dof": 9,
+     "dof_match_expected": true,
+     "drives_configured": true,
+     "table_and_robot_in_scene": true
+    },
+    "physics": {
+     "ok": true,
+     "issues": [],
+     "gravity": 9.81,
+     "rigid_bodies": 12,
+     "colliders": 24,
+     "gap_to_support_m": 0.0
+    },
+    "controller": {
+     "test_move_ok": true,
+     "max_error_rad": 0.0019,
+     "blocked": [],
+     "home_run": false
+    },
+    "validate": {
+     "ok": true,
+     "causes": [],
+     "issues": [],
+     "max_tracking_error_rad": 0.0025
+    }
+   },
+   "summary": "Built panda_8 (Franka Panda with a D435i on the hand, geometry only) and all six stages passed with no reported issues. From the audit's bounding boxes, the auto-placed camera appears to overlap the closed gripper fingers, so check it visually before use.",
+   "actions_seen": [
+    "build_robot",
+    "check_physics",
+    "check_stability",
+    "get_joint_state",
+    "get_scene_state",
+    "inspect_upload",
+    "onboard_robot",
+    "test_move"
+   ]
+  },
+  "agent_run": "agent run finished: success, 27 turns, $0.27",
+  "on_stage": [
+   "panda_8"
+  ],
+  "robot_key": "panda_8",
+  "camera_check": {
+   "camera": "/World/Panda8/root_joint/cam_d435i/view_camera",
+   "created": true,
+   "mount_link": "/World/Panda8/root_joint/hand",
+   "pose": {
+    "position_m": [
+     0.4149,
+     0.3776,
+     1.3005
+    ],
+    "looks_along": [
+     -0.669,
+     0.439,
+     -0.6
+    ]
+   },
+   "follows_mount_link": [
+    {
+     "joint": "joint1",
+     "position_mm": 0.0,
+     "orientation_deg": 0.0
+    },
+    {
+     "joint": "joint4",
+     "position_mm": 0.0,
+     "orientation_deg": 0.0
+    }
+   ],
+   "image": {
+    "ok": true,
+    "path": "/workspace/agentic_robotics/runs/captures/panda__realsense.png",
+    "shape": [
+     480,
+     640,
+     4
+    ],
+    "std": 69.5,
+    "nonblank": true
+   }
+  },
+  "seconds": 102.5
+ },
+ "panda__orbbec": {
+  "run": "panda__orbbec",
+  "robot": "panda",
+  "camera": "orbbec",
+  "restart_s": 18.4,
+  "upload": {
+   "upload_id": "u1a2bde3e5c6",
+   "files": 68,
+   "bytes": 34309998
+  },
+  "camera_import": {
+   "upload_id": "u1a2bde3e5c6",
+   "files": 1,
+   "bytes": 13763220,
+   "camera": "camera/Orbbec_Gemini335L_Depth_09_26_2025.usd"
+  },
+  "job": {
+   "job_id": "j261228182239788a",
+   "robot_key": "panda_9",
+   "camera_kind": "usd"
+  },
+  "job_status": "findings",
+  "agent_log": "/home/saumy/agentic_robotics/jobs/j261228182239788a/agent.log",
+  "result": {
+   "status": "findings",
+   "robot_key": "panda_9",
+   "stages": {
+    "intake": {
+     "urdf": "robot/franka-emika-panda/franka-emika-panda.urdf",
+     "mount_link": "hand",
+     "movable_joints": 9,
+     "camera": "camera/Orbbec_Gemini335L_Depth_09_26_2025.usd"
+    },
+    "build": {
+     "usd_path": "/home/saumy/agentic_robotics/usd/robots/custom/panda_9/panda_9.usd",
+     "usd_joint_count": 9,
+     "camera_attached": true,
+     "placement": {
+      "face": "+z",
+      "mount_xyz": "0 -0.00169 0.08106"
+     },
+     "warnings": [
+      "mimic joints are driven as independent joints",
+      "finger_joint1 importer mimic constraint removed",
+      "camera geometry was 0.99 m from its own origin and was re-centred on the mount frame"
+     ],
+     "issues": [
+      "inferred from bounding boxes: camera overlaps the closed gripper fingers and sits in the grasp space"
+     ]
+    },
+    "onboard": {
+     "num_dof": 9,
+     "dof_match_expected": true,
+     "drives_configured": true,
+     "table_and_robot_in_scene": true
+    },
+    "physics": {
+     "ok": true,
+     "issues": [],
+     "gravity": 9.81,
+     "rigid_bodies": 12,
+     "colliders": 23,
+     "gap_to_support_m": 0.0
+    },
+    "controller": {
+     "test_move_ok": true,
+     "max_error_rad": 0.0019,
+     "blocked": []
+    },
+    "validate": {
+     "ok": true,
+     "causes": [],
+     "issues": [],
+     "max_tracking_error": 0.0025
+    }
+   },
+   "summary": "Built panda_9 with the Gemini 335L camera on the hand; all six stages passed with no tool-reported issues. From the bounding boxes, the auto-placed camera overlaps the closed gripper fingers and sits in the grasp space, so it likely needs a side offset. Lens orientation and camera rendering were not verified.",
+   "actions_seen": [
+    "build_robot",
+    "check_physics",
+    "check_stability",
+    "get_joint_state",
+    "get_scene_state",
+    "inspect_upload",
+    "onboard_robot",
+    "test_move"
+   ]
+  },
+  "agent_run": "agent run finished: success, 27 turns, $0.29",
+  "on_stage": [
+   "panda_9"
+  ],
+  "robot_key": "panda_9",
+  "camera_check": {
+   "camera": "/World/Panda9/root_joint/cam_camera_mount/camera_asset/model/camera_rgb/Camera_rgb",
+   "created": false,
+   "mount_link": "/World/Panda9/root_joint/hand",
+   "pose": {
+    "position_m": [
+     0.4852,
+     0.3998,
+     1.2557
+    ],
+    "looks_along": [
+     0.731,
+     0.534,
+     -0.424
+    ]
+   },
+   "follows_mount_link": [
+    {
+     "joint": "joint1",
+     "position_mm": 0.0,
+     "orientation_deg": 0.0
+    },
+    {
+     "joint": "joint4",
+     "position_mm": 0.0,
+     "orientation_deg": 0.0
+    }
+   ],
+   "image": {
+    "ok": true,
+    "path": "/workspace/agentic_robotics/runs/captures/panda__orbbec.png",
+    "shape": [
+     480,
+     640,
+     4
+    ],
+    "std": 72.97,
+    "nonblank": true
+   }
+  },
+  "seconds": 116.1
+ },
+ "iiwa14__none": {
+  "run": "iiwa14__none",
+  "robot": "iiwa14",
+  "camera": "none",
+  "restart_s": 18.4,
+  "upload": {
+   "upload_id": "u1a2bde5ab14",
+   "files": 14,
+   "bytes": 5019593
+  },
+  "job": {
+   "job_id": "j261228182435805f",
+   "robot_key": "iiwa14_2",
+   "camera_kind": null
+  },
+  "job_status": "ok",
+  "agent_log": "/home/saumy/agentic_robotics/jobs/j261228182435805f/agent.log",
+  "result": {
+   "status": "ok",
+   "robot_key": "iiwa14_2",
+   "stages": {
+    "intake": {
+     "links": 8,
+     "movable_joints": 7,
+     "end_effector": "link7",
+     "camera": null,
+     "warnings": []
+    },
+    "build": {
+     "usd_path": "/home/saumy/agentic_robotics/usd/robots/custom/iiwa14_2/iiwa14_2.usd",
+     "usd_joint_count": 7,
+     "camera_attached": false,
+     "warnings": []
+    },
+    "onboard": {
+     "num_dof": 7,
+     "dof_match_expected": true,
+     "drives_configured": true,
+     "prim_path": "/World/Iiwa142",
+     "table_present": true
+    },
+    "physics": {
+     "ok": true,
+     "issues": [],
+     "gravity": 9.81,
+     "rigid_bodies": 8,
+     "colliders": 46,
+     "gap_to_support_m": 0.0,
+     "max_attachment_gap_m": 0.0
+    },
+    "controller": {
+     "ok": true,
+     "max_error_rad": 0.0015,
+     "blocked": []
+    },
+    "validate": {
+     "ok": true,
+     "issues": [],
+     "causes": [],
+     "tracking_max_error_rad": 0.0021
+    }
+   },
+   "summary": "Built and onboarded the 7-joint iiwa14 as iiwa14_2 without a camera. All six stages passed and no physics, controller or stability issues were reported.",
+   "actions_seen": [
+    "build_robot",
+    "check_physics",
+    "check_stability",
+    "get_joint_state",
+    "get_scene_state",
+    "inspect_upload",
+    "onboard_robot",
+    "test_move"
+   ]
+  },
+  "agent_run": "agent run finished: success, 27 turns, $0.24",
+  "on_stage": [
+   "iiwa14_2"
+  ],
+  "robot_key": "iiwa14_2",
+  "seconds": 86.7
+ },
+ "iiwa14__realsense": {
+  "run": "iiwa14__realsense",
+  "robot": "iiwa14",
+  "camera": "realsense",
+  "restart_s": 18.5,
+  "upload": {
+   "upload_id": "u1a2bde6fe5c",
+   "files": 14,
+   "bytes": 5019593
+  },
+  "camera_import": {
+   "upload_id": "u1a2bde6fe5c",
+   "files": 10,
+   "bytes": 45996126,
+   "camera": "camera/realsense-d435i-urdf/realsense-d435i/realsense-d435i.urdf"
+  },
+  "job": {
+   "job_id": "j2612281826024c41",
+   "robot_key": "iiwa14_3",
+   "camera_kind": "urdf"
+  },
+  "job_status": "ok",
+  "agent_log": "/home/saumy/agentic_robotics/jobs/j2612281826024c41/agent.log",
+  "result": {
+   "status": "ok",
+   "robot_key": "iiwa14_3",
+   "stages": {
+    "intake": {
+     "mount_link": "link7",
+     "movable_joints": 7,
+     "camera": "camera/realsense-d435i-urdf/realsense-d435i/realsense-d435i.urdf",
+     "warnings": []
+    },
+    "build": {
+     "usd_path": "/home/saumy/agentic_robotics/usd/robots/custom/iiwa14_3/iiwa14_3.usd",
+     "usd_joint_count": 7,
+     "camera_attached": true,
+     "placement": {
+      "mode": "auto",
+      "face": "+z",
+      "mount_xyz": "-0.00004 0 0.07006"
+     },
+     "warnings": [
+      "camera URDF gives geometry only: no render camera prim was created"
+     ]
+    },
+    "onboard": {
+     "num_dof": 7,
+     "dof_match_expected": true,
+     "drives_configured": true,
+     "table_in_scene": true,
+     "robot_prim": "/World/Iiwa143"
+    },
+    "physics": {
+     "ok": true,
+     "issues": [],
+     "gravity": 9.81,
+     "rigid_bodies_and_colliders": "all links, including cam_d435i",
+     "max_attachment_gap_m": 0.0,
+     "gap_to_support_m": 0.0
+    },
+    "controller": {
+     "joints": 7,
+     "units": "rad",
+     "test_move_ok": true,
+     "max_error_rad": 0.0015,
+     "blocked": []
+    },
+    "validate": {
+     "ok": true,
+     "causes": [],
+     "issues": [],
+     "tracking_max_error_rad": 0.0021,
+     "effort_saturated": false
+    }
+   },
+   "summary": "Built and onboarded the iiwa14 with a RealSense D435i flush on link7, and all six stages passed with no audit issues. The camera is geometry only with no render camera prim, and its lens direction was not checked.",
+   "actions_seen": [
+    "build_robot",
+    "check_physics",
+    "check_stability",
+    "get_joint_state",
+    "get_scene_state",
+    "inspect_upload",
+    "onboard_robot",
+    "test_move"
+   ]
+  },
+  "agent_run": "agent run finished: success, 27 turns, $0.24",
+  "on_stage": [
+   "iiwa14_3"
+  ],
+  "robot_key": "iiwa14_3",
+  "camera_check": {
+   "camera": "/World/Iiwa143/root_joint/cam_d435i/view_camera",
+   "created": true,
+   "mount_link": "/World/Iiwa143/root_joint/link7",
+   "pose": {
+    "position_m": [
+     0.614,
+     0.1125,
+     1.6442
+    ],
+    "looks_along": [
+     0.029,
+     0.26,
+     0.965
+    ]
+   },
+   "follows_mount_link": [
+    {
+     "joint": "joint1",
+     "position_mm": 0.0,
+     "orientation_deg": 0.0
+    },
+    {
+     "joint": "joint4",
+     "position_mm": 0.0,
+     "orientation_deg": 0.0
+    }
+   ],
+   "image": {
+    "ok": true,
+    "path": "/workspace/agentic_robotics/runs/captures/iiwa14__realsense.png",
+    "shape": [
+     480,
+     640,
+     4
+    ],
+    "std": 1.8,
+    "nonblank": true
+   }
+  },
+  "seconds": 100.4
+ },
+ "iiwa14__orbbec": {
+  "run": "iiwa14__orbbec",
+  "robot": "iiwa14",
+  "camera": "orbbec",
+  "restart_s": 18.2,
+  "upload": {
+   "upload_id": "u1a2bde88564",
+   "files": 14,
+   "bytes": 5019593
+  },
+  "camera_import": {
+   "upload_id": "u1a2bde88564",
+   "files": 1,
+   "bytes": 13763220,
+   "camera": "camera/Orbbec_Gemini335L_Depth_09_26_2025.usd"
+  },
+  "job": {
+   "job_id": "j2612281827421540",
+   "robot_key": "iiwa14_4",
+   "camera_kind": "usd"
+  },
+  "job_status": "ok",
+  "agent_log": "/home/saumy/agentic_robotics/jobs/j2612281827421540/agent.log",
+  "result": {
+   "status": "ok",
+   "robot_key": "iiwa14_4",
+   "stages": {
+    "intake": {
+     "movable_joints": 7,
+     "mount_link": "link7",
+     "camera": "camera/Orbbec_Gemini335L_Depth_09_26_2025.usd"
+    },
+    "build": {
+     "usd_path": "/home/saumy/agentic_robotics/usd/robots/custom/iiwa14_4/iiwa14_4.usd",
+     "usd_joint_count": 7,
+     "camera_attached": true,
+     "placement": {
+      "mode": "auto",
+      "face": "+z",
+      "mount_xyz": "0 0 0.06007"
+     },
+     "warnings": [
+      "camera geometry was 0.99 m from its own origin (it is 124 mm across): re-centred on the mount frame; use the offset (xyz) to move it onto the flange"
+     ]
+    },
+    "onboard": {
+     "num_dof": 7,
+     "dof_match_expected": true,
+     "drives_configured": true,
+     "table_and_robot_in_scene": true
+    },
+    "physics": {
+     "ok": true,
+     "issues": [],
+     "gravity": 9.81,
+     "rigid_bodies": 9,
+     "gap_to_support_m": 0.0
+    },
+    "controller": {
+     "test_move_ok": true,
+     "max_error_rad": 0.0015,
+     "blocked": []
+    },
+    "validate": {
+     "ok": true,
+     "causes": [],
+     "issues": [],
+     "max_tracking_error_rad": 0.0021
+    }
+   },
+   "summary": "Built iiwa14_4, a KUKA iiwa14 with an Orbbec Gemini 335L camera on link7, and onboarded it on the table. All six stages passed with no issues; the build warned that the camera geometry was re-centred, and the camera's orientation and real mass are not verified.",
+   "actions_seen": [
+    "build_robot",
+    "check_physics",
+    "check_stability",
+    "get_joint_state",
+    "get_scene_state",
+    "inspect_upload",
+    "onboard_robot",
+    "test_move"
+   ]
+  },
+  "agent_run": "agent run finished: success, 27 turns, $0.25",
+  "on_stage": [
+   "iiwa14_4"
+  ],
+  "robot_key": "iiwa14_4",
+  "camera_check": {
+   "camera": "/World/Iiwa144/root_joint/cam_camera_mount/camera_asset/model/camera_rgb/Camera_rgb",
+   "created": false,
+   "mount_link": "/World/Iiwa144/root_joint/link7",
+   "pose": {
+    "position_m": [
+     0.6211,
+     0.0273,
+     1.6561
+    ],
+    "looks_along": [
+     -0.194,
+     -0.946,
+     0.261
+    ]
+   },
+   "follows_mount_link": [
+    {
+     "joint": "joint1",
+     "position_mm": 0.0,
+     "orientation_deg": 0.0
+    },
+    {
+     "joint": "joint4",
+     "position_mm": 0.0,
+     "orientation_deg": 0.0
+    }
+   ],
+   "image": {
+    "ok": true,
+    "path": "/workspace/agentic_robotics/runs/captures/iiwa14__orbbec.png",
+    "shape": [
+     480,
+     640,
+     4
+    ],
+    "std": 63.56,
+    "nonblank": true
+   }
+  },
+  "seconds": 104.7
+ },
+ "sawyer__none": {
+  "run": "sawyer__none",
+  "robot": "sawyer",
+  "camera": "none",
+  "restart_s": 18.5,
+  "upload": {
+   "upload_id": "u1a2bdea1f93",
+   "files": 49,
+   "bytes": 21686470
+  },
+  "job": {
+   "job_id": "j26122818292726ef",
+   "robot_key": "sawyer",
+   "camera_kind": null
+  },
+  "job_status": "findings",
+  "agent_log": "/home/saumy/agentic_robotics/jobs/j26122818292726ef/agent.log",
+  "result": {
+   "status": "findings",
+   "robot_key": "sawyer",
+   "stages": {
+    "intake": {
+     "links": 9,
+     "movable_joints": 7,
+     "camera": false,
+     "warnings": [
+      "2 leaf links: the end effector is ambiguous, confirm it"
+     ]
+    },
+    "build": {
+     "usd_path": "/home/saumy/agentic_robotics/usd/robots/custom/sawyer/sawyer.usd",
+     "usd_joint_count": 7,
+     "camera_attached": false,
+     "placement": null,
+     "warnings": [
+      "2 leaf links: the end effector is ambiguous, confirm it"
+     ]
+    },
+    "onboard": {
+     "num_dof": 7,
+     "dof_match_expected": true,
+     "drives_configured": true,
+     "table_in_scene": true,
+     "robot_prim": "/World/Sawyer"
+    },
+    "physics": {
+     "ok": false,
+     "issues": [
+      "/World/Sawyer/root_joint/base: has geometry but no collider"
+     ],
+     "gravity": 9.81,
+     "rigid_bodies": 9,
+     "colliders": 10,
+     "max_attachment_gap_m": 0.001,
+     "gap_to_support_m": 0.0
+    },
+    "controller": {
+     "test_move_ok": false,
+     "blocked": [
+      "right_j4",
+      "right_j5",
+      "right_j6"
+     ],
+     "max_error_rad": {
+      "plus": 0.16,
+      "minus": 0.252
+     },
+     "home_max_error_rad": 0.034
+    },
+    "validate": {
+     "ok": false,
+     "causes": [
+      "collision",
+      "controller"
+     ],
+     "issues": [
+      "collision/physics_check: base has geometry but no collider",
+      "controller/tracking: right_j4 0.155 rad off demo target (limit 0.1)",
+      "controller/tracking: right_j5 0.102 rad off demo target (limit 0.1)",
+      "controller/tracking: right_j6 0.181 rad off demo target (limit 0.1)",
+      "controller/repeatability: right_j4 varies 0.059 rad",
+      "controller/repeatability: right_j5 varies 0.037 rad",
+      "controller/repeatability: right_j6 varies 0.165 rad"
+     ],
+     "blocked_one_way": [
+      "right_j1"
+     ]
+    }
+   },
+   "summary": "Sawyer was built without a camera, onboarded on the table with all 7 joints matching, and holds a pose steadily. Findings: the base link has no collider, and the wrist joints right_j4 to right_j6 miss their targets and repeat poorly. The cause is unconfirmed; the table may be blocking them.",
+   "actions_seen": [
+    "build_robot",
+    "check_physics",
+    "check_stability",
+    "get_joint_state",
+    "get_scene_state",
+    "home",
+    "inspect_upload",
+    "onboard_robot",
+    "test_move"
+   ]
+  },
+  "agent_run": "agent run finished: success, 29 turns, $0.25",
+  "on_stage": [
+   "sawyer"
+  ],
+  "robot_key": "sawyer",
+  "seconds": 106.7
+ },
+ "sawyer__realsense": {
+  "run": "sawyer__realsense",
+  "robot": "sawyer",
+  "camera": "realsense",
+  "restart_s": 18.5,
+  "upload": {
+   "upload_id": "u1a2bdebc098",
+   "files": 49,
+   "bytes": 21686470
+  },
+  "camera_import": {
+   "upload_id": "u1a2bdebc098",
+   "files": 10,
+   "bytes": 45996126,
+   "camera": "camera/realsense-d435i-urdf/realsense-d435i/realsense-d435i.urdf"
+  },
+  "job": {
+   "job_id": "j2612281831133f28",
+   "robot_key": "sawyer_2",
+   "camera_kind": "urdf"
+  },
+  "job_status": "findings",
+  "agent_log": "/home/saumy/agentic_robotics/jobs/j2612281831133f28/agent.log",
+  "result": {
+   "status": "findings",
+   "robot_key": "sawyer_2",
+   "stages": {
+    "intake": {
+     "ok": true,
+     "movable_joints": 7,
+     "mount_link": "right_l6",
+     "reason": "end_effector null; right_l6 ends the 7-joint chain, head is fixed on right_l0",
+     "warnings": [
+      "2 leaf links: the end effector is ambiguous, confirm it"
+     ]
+    },
+    "build": {
+     "ok": true,
+     "usd_path": "/home/saumy/agentic_robotics/usd/robots/custom/sawyer_2/sawyer_2.usd",
+     "usd_joint_count": 7,
+     "camera_attached": true,
+     "placement": {
+      "mode": "auto",
+      "face": "+y",
+      "mount_xyz": "-0.00004 0.0803 0.00503"
+     },
+     "warnings": [
+      "2 leaf links: the end effector is ambiguous, confirm it",
+      "camera URDF gives geometry only: no render camera prim was created"
+     ]
+    },
+    "onboard": {
+     "ok": true,
+     "num_dof": 7,
+     "dof_match_expected": true,
+     "drives_configured": true,
+     "table_in_scene": true,
+     "prim_path": "/World/Sawyer2"
+    },
+    "physics": {
+     "ok": false,
+     "issues": [
+      "base: has geometry but no collider"
+     ],
+     "gravity": 9.81,
+     "rigid_bodies": "all links enabled with mass",
+     "links_without_collider": [
+      "base"
+     ],
+     "driven_joints": 7,
+     "attachment_max_gap_m": 0.001,
+     "gap_to_support_m": 0.0
+    },
+    "controller": {
+     "test_move_ok": false,
+     "blocked": [
+      "right_j4",
+      "right_j5",
+      "right_j6"
+     ],
+     "max_error_rad": {
+      "+": 0.16,
+      "-": 0.253
+     },
+     "effort_saturated": false,
+     "home_max_error_rad": 0.033
+    },
+    "validate": {
+     "ok": false,
+     "causes": [
+      "collision",
+      "controller"
+     ],
+     "issues": [
+      "collision/physics_check: base has geometry but no collider (same as physics)",
+      "controller/tracking: right_j4 0.139 rad, right_j5 0.104 rad, right_j6 0.102 rad off target (limit 0.1)",
+      "controller/repeatability: right_j4 0.085 rad, right_j5 0.042 rad, right_j6 0.055 rad spread over 2 identical moves"
+     ],
+     "blocked_one_way": [
+      "right_j1"
+     ]
+    }
+   },
+   "summary": "Built the Sawyer (7 joints) with a D435i on right_l6 and stood it on the table. Findings: the base has no collider, and right_j4 to right_j6 miss the test-move targets and do not repeat well (cause not confirmed). The camera is geometry only, with no render camera.",
+   "actions_seen": [
+    "build_robot",
+    "check_physics",
+    "check_stability",
+    "get_joint_state",
+    "get_scene_state",
+    "home",
+    "inspect_upload",
+    "onboard_robot",
+    "test_move"
+   ]
+  },
+  "agent_run": "agent run finished: success, 30 turns, $0.27",
+  "on_stage": [
+   "sawyer_2"
+  ],
+  "robot_key": "sawyer_2",
+  "camera_check": {
+   "camera": "/World/Sawyer2/root_joint/cam_d435i/view_camera",
+   "created": true,
+   "mount_link": "/World/Sawyer2/root_joint/right_l6",
+   "pose": {
+    "position_m": [
+     0.8251,
+     0.0941,
+     1.4027
+    ],
+    "looks_along": [
+     -0.164,
+     0.516,
+     -0.841
+    ]
+   },
+   "follows_mount_link": [
+    {
+     "joint": "right_j0",
+     "position_mm": 0.0,
+     "orientation_deg": 0.0
+    },
+    {
+     "joint": "right_j3",
+     "position_mm": 0.0,
+     "orientation_deg": 0.0
+    }
+   ],
+   "image": {
+    "ok": true,
+    "path": "/workspace/agentic_robotics/runs/captures/sawyer__realsense.png",
+    "shape": [
+     480,
+     640,
+     4
+    ],
+    "std": 47.18,
+    "nonblank": true
+   }
+  },
+  "seconds": 122.2
+ },
+ "sawyer__orbbec": {
+  "run": "sawyer__orbbec",
+  "robot": "sawyer",
+  "camera": "orbbec",
+  "restart_s": 18.5,
+  "upload": {
+   "upload_id": "u1a2bded9dde",
+   "files": 49,
+   "bytes": 21686470
+  },
+  "camera_import": {
+   "upload_id": "u1a2bded9dde",
+   "files": 1,
+   "bytes": 13763220,
+   "camera": "camera/Orbbec_Gemini335L_Depth_09_26_2025.usd"
+  },
+  "job": {
+   "job_id": "j2612281833162c74",
+   "robot_key": "sawyer_3",
+   "camera_kind": "usd"
+  },
+  "job_status": "findings",
+  "agent_log": "/home/saumy/agentic_robotics/jobs/j2612281833162c74/agent.log",
+  "result": {
+   "status": "findings",
+   "robot_key": "sawyer_3",
+   "stages": {
+    "intake": {
+     "ok": true,
+     "mount_link": "right_l6",
+     "movable_joints": 7,
+     "camera": "camera/Orbbec_Gemini335L_Depth_09_26_2025.usd",
+     "note": "end_effector null, candidates head and right_l6; right_l6 chosen from the URDF as the tip of the 7-joint chain"
+    },
+    "build": {
+     "ok": true,
+     "usd_path": "/home/saumy/agentic_robotics/usd/robots/custom/sawyer_3/sawyer_3.usd",
+     "usd_joint_count": 7,
+     "camera_attached": true,
+     "placement": {
+      "mode": "auto",
+      "face": "+y",
+      "mount_xyz": "0 0.0813 -0.0075"
+     },
+     "warnings": [
+      "2 leaf links: the end effector is ambiguous, confirm it",
+      "camera geometry was 0.99 m from its own origin (133 mm across): re-centred on the mount frame; use the offset (xyz) to move it onto the flange"
+     ]
+    },
+    "onboard": {
+     "ok": true,
+     "num_dof": 7,
+     "dof_match_expected": true,
+     "drives_configured": true,
+     "table": true
+    },
+    "physics": {
+     "ok": false,
+     "issues": [
+      "/World/Sawyer3/root_joint/base: has geometry but no collider"
+     ],
+     "gravity": 9.81,
+     "rigid_bodies": 10,
+     "links_with_colliders": 9,
+     "max_attachment_gap_m": 0.001,
+     "gap_to_support_m": 0.0,
+     "camera_link_mass_kg": 0.0001
+    },
+    "controller": {
+     "test_move_ok": false,
+     "blocked": [
+      "right_j4",
+      "right_j5",
+      "right_j6"
+     ],
+     "max_error_plus": 0.16,
+     "max_error_minus": 0.252,
+     "effort_saturated": [],
+     "home_called": false
+    },
+    "validate": {
+     "ok": false,
+     "causes": [
+      "collision",
+      "controller"
+     ],
+     "issues": [
+      "collision/physics_check: base has geometry but no collider",
+      "controller/tracking: right_j4 0.178 rad off (limit 0.1)",
+      "controller/tracking: right_j5 0.100 rad off (limit 0.1)",
+      "controller/tracking: right_j6 0.203 rad off (limit 0.1)",
+      "controller/repeatability: right_j4 varies 0.049 rad",
+      "controller/repeatability: right_j5 varies 0.045 rad",
+      "controller/repeatability: right_j6 varies 0.168 rad"
+     ],
+     "blocked_one_way": [
+      "right_j1"
+     ]
+    }
+   },
+   "summary": "Built sawyer_3 (7 joints) with the Gemini 335L camera on right_l6 and onboarded it on the table. Findings: the base has no collider, and wrist joints right_j4 to right_j6 are blocked, miss their targets and repeat poorly; the cause is not established.",
+   "actions_seen": [
+    "build_robot",
+    "check_physics",
+    "check_stability",
+    "get_joint_state",
+    "get_scene_state",
+    "inspect_upload",
+    "onboard_robot",
+    "test_move"
+   ]
+  },
+  "agent_run": "agent run finished: success, 29 turns, $0.29",
+  "on_stage": [
+   "sawyer_3"
+  ],
+  "robot_key": "sawyer_3",
+  "camera_check": {
+   "camera": "/World/Sawyer3/root_joint/cam_camera_mount/camera_asset/model/camera_rgb/Camera_rgb",
+   "created": false,
+   "mount_link": "/World/Sawyer3/root_joint/right_l6",
+   "pose": {
+    "position_m": [
+     0.7962,
+     0.1348,
+     1.3502
+    ],
+    "looks_along": [
+     -0.152,
+     0.496,
+     -0.855
+    ]
+   },
+   "follows_mount_link": [
+    {
+     "joint": "right_j0",
+     "position_mm": 0.0,
+     "orientation_deg": 0.0
+    },
+    {
+     "joint": "right_j3",
+     "position_mm": 0.0,
+     "orientation_deg": 0.0
+    }
+   ],
+   "image": {
+    "ok": true,
+    "path": "/workspace/agentic_robotics/runs/captures/sawyer__orbbec.png",
+    "shape": [
+     480,
+     640,
+     4
+    ],
+    "std": 47.81,
+    "nonblank": true
+   }
+  },
+  "seconds": 123.5
+ },
+ "ur10e__none": {
+  "run": "ur10e__none",
+  "robot": "ur10e",
+  "camera": "none",
+  "restart_s": 18.1,
+  "upload": {
+   "upload_id": "u1a2bdef7e90",
+   "files": 21,
+   "bytes": 33302868
+  },
+  "job": {
+   "job_id": "j26122818351935e8",
+   "robot_key": "ur10e_7",
+   "camera_kind": null
+  },
+  "job_status": "findings",
+  "agent_log": "/home/saumy/agentic_robotics/jobs/j26122818351935e8/agent.log",
+  "result": {
+   "status": "findings",
+   "robot_key": "ur10e_7",
+   "stages": {
+    "intake": {
+     "links": 7,
+     "movable_joints": 6,
+     "end_effector": "wrist_3_link",
+     "camera": null,
+     "warnings": []
+    },
+    "build": {
+     "usd_path": "/home/saumy/agentic_robotics/usd/robots/custom/ur10e_7/ur10e_7.usd",
+     "usd_joint_count": 6,
+     "camera_attached": false,
+     "warnings": []
+    },
+    "onboard": {
+     "num_dof": 6,
+     "dof_match_expected": true,
+     "drives_configured": true,
+     "table_and_robot_in_scene": true
+    },
+    "physics": {
+     "ok": false,
+     "issues": [
+      "/World/Ur10e7/root_joint/base: has geometry but no collider"
+     ],
+     "gravity": 9.81,
+     "rigid_bodies": 7,
+     "colliders": 9,
+     "gap_to_support_m": 0.0
+    },
+    "controller": {
+     "test_move_ok": true,
+     "max_error_rad": 0.098,
+     "worst_joint": "shoulder_lift_joint",
+     "blocked": [],
+     "effort_saturated": []
+    },
+    "validate": {
+     "ok": false,
+     "causes": [
+      "collision"
+     ],
+     "issues": [
+      {
+       "cause": "collision",
+       "check": "physics_check",
+       "detail": "/World/Ur10e7/root_joint/base: has geometry but no collider"
+      }
+     ],
+     "shoulder_lift_tracking_error_rad": -1.436,
+     "blocked_one_way": [
+      "shoulder_lift_joint"
+     ]
+    }
+   },
+   "summary": "The UR10e (ur10e_7, no camera) was built, placed on the table and moves with all 6 joints. The base link has no collider, and in the stability demo move shoulder_lift_joint stopped 1.44 rad short (blocked one way, not listed as an issue; cause not tested).",
+   "actions_seen": [
+    "build_robot",
+    "check_physics",
+    "check_stability",
+    "get_joint_state",
+    "get_scene_state",
+    "inspect_upload",
+    "onboard_robot",
+    "test_move"
+   ]
+  },
+  "agent_run": "agent run finished: success, 27 turns, $0.24",
+  "on_stage": [
+   "ur10e_7"
+  ],
+  "robot_key": "ur10e_7",
+  "seconds": 93.8
+ },
+ "ur10e__realsense": {
+  "run": "ur10e__realsense",
+  "robot": "ur10e",
+  "camera": "realsense",
+  "restart_s": 18.3,
+  "upload": {
+   "upload_id": "u1a2bdf0edc1",
+   "files": 21,
+   "bytes": 33302868
+  },
+  "camera_import": {
+   "upload_id": "u1a2bdf0edc1",
+   "files": 10,
+   "bytes": 45996126,
+   "camera": "camera/realsense-d435i-urdf/realsense-d435i/realsense-d435i.urdf"
+  },
+  "job": {
+   "job_id": "j2612281836530faf",
+   "robot_key": "ur10e_8",
+   "camera_kind": "urdf"
+  },
+  "job_status": "findings",
+  "agent_log": "/home/saumy/agentic_robotics/jobs/j2612281836530faf/agent.log",
+  "result": {
+   "status": "findings",
+   "robot_key": "ur10e_8",
+   "stages": {
+    "intake": {
+     "movable_joints": 6,
+     "mount_link": "wrist_3_link",
+     "camera": "camera/realsense-d435i-urdf/realsense-d435i/realsense-d435i.urdf"
+    },
+    "build": {
+     "usd_path": "/home/saumy/agentic_robotics/usd/robots/custom/ur10e_8/ur10e_8.usd",
+     "usd_joint_count": 6,
+     "camera_attached": true,
+     "placement": {
+      "mode": "auto",
+      "face": "+y",
+      "mount_xyz": "-0.00004 0.12928 0.0153"
+     },
+     "warnings": [
+      "camera URDF gives geometry only: no render camera prim was created"
+     ]
+    },
+    "onboard": {
+     "num_dof": 6,
+     "dof_match_expected": true,
+     "drives_configured": true,
+     "table_and_robot_in_scene": true
+    },
+    "physics": {
+     "ok": false,
+     "issues": [
+      "/World/Ur10e8/root_joint/base: has geometry but no collider"
+     ],
+     "gravity": 9.81,
+     "rigid_bodies": 8,
+     "links_with_colliders": 7,
+     "colliders": 10,
+     "max_attachment_gap_m": 0.0,
+     "gap_to_support_m": 0.0
+    },
+    "controller": {
+     "test_move_ok": true,
+     "max_error_rad": 0.098,
+     "worst_joint": "shoulder_lift_joint",
+     "blocked": []
+    },
+    "validate": {
+     "ok": false,
+     "causes": [
+      "collision"
+     ],
+     "issues": [
+      {
+       "cause": "collision",
+       "check": "physics_check",
+       "detail": "/World/Ur10e8/root_joint/base: has geometry but no collider"
+      }
+     ],
+     "tracking_blocked_one_way": [
+      "shoulder_lift_joint"
+     ],
+     "shoulder_lift_tracking_error_rad": -1.436
+    }
+   },
+   "summary": "Built ur10e_8 with D435i geometry on wrist_3_link and onboarded it with 6 DOF; no render camera was created. The base link has no collider, and in the stability tracking move shoulder_lift_joint ended 1.44 rad short and was marked blocked one way, cause not determined.",
+   "actions_seen": [
+    "build_robot",
+    "check_physics",
+    "check_stability",
+    "get_joint_state",
+    "get_scene_state",
+    "inspect_upload",
+    "onboard_robot",
+    "test_move"
+   ]
+  },
+  "agent_run": "agent run finished: success, 27 turns, $0.24",
+  "on_stage": [
+   "ur10e_8"
+  ],
+  "robot_key": "ur10e_8",
+  "camera_check": {
+   "camera": "/World/Ur10e8/root_joint/cam_d435i/view_camera",
+   "created": true,
+   "mount_link": "/World/Ur10e8/root_joint/wrist_3_link",
+   "pose": {
+    "position_m": [
+     0.5067,
+     0.3876,
+     1.7836
+    ],
+    "looks_along": [
+     0.0,
+     -0.707,
+     0.707
+    ]
+   },
+   "follows_mount_link": [
+    {
+     "joint": "shoulder_pan_joint",
+     "position_mm": 0.0,
+     "orientation_deg": 0.0
+    },
+    {
+     "joint": "wrist_1_joint",
+     "position_mm": 0.0,
+     "orientation_deg": 0.0
+    }
+   ],
+   "image": {
+    "ok": true,
+    "path": "/workspace/agentic_robotics/runs/captures/ur10e__realsense.png",
+    "shape": [
+     480,
+     640,
+     4
+    ],
+    "std": 0.0,
+    "nonblank": false
+   }
+  },
+  "seconds": 103.7
+ },
+ "ur10e__orbbec": {
+  "run": "ur10e__orbbec",
+  "robot": "ur10e",
+  "camera": "orbbec",
+  "restart_s": 18.5,
+  "upload": {
+   "upload_id": "u1a2bdf283de",
+   "files": 21,
+   "bytes": 33302868
+  },
+  "camera_import": {
+   "upload_id": "u1a2bdf283de",
+   "files": 1,
+   "bytes": 13763220,
+   "camera": "camera/Orbbec_Gemini335L_Depth_09_26_2025.usd"
+  },
+  "job": {
+   "job_id": "j2612281838370424",
+   "robot_key": "ur10e_9",
+   "camera_kind": "usd"
+  },
+  "job_status": "findings",
+  "agent_log": "/home/saumy/agentic_robotics/jobs/j2612281838370424/agent.log",
+  "result": {
+   "status": "findings",
+   "robot_key": "ur10e_9",
+   "stages": {
+    "intake": {
+     "movable_joints": 6,
+     "mount_link": "wrist_3_link",
+     "camera": "camera/Orbbec_Gemini335L_Depth_09_26_2025.usd"
+    },
+    "build": {
+     "usd_path": "/home/saumy/agentic_robotics/usd/robots/custom/ur10e_9/ur10e_9.usd",
+     "usd_joint_count": 6,
+     "camera_attached": true,
+     "placement": {
+      "mode": "auto",
+      "face": "+y",
+      "mount_xyz": "0 0.13028 0.00278"
+     },
+     "warnings": [
+      "camera geometry was 0.99 m from its own origin (it is 124 mm across): re-centred on the mount frame; use the offset (xyz) to move it onto the flange"
+     ]
+    },
+    "onboard": {
+     "num_dof": 6,
+     "dof_match_expected": true,
+     "drives_configured": true,
+     "table_and_robot_in_scene": true
+    },
+    "physics": {
+     "ok": false,
+     "issues": [
+      "/World/Ur10e9/root_joint/base: has geometry but no collider"
+     ],
+     "gravity_m_s2": 9.81,
+     "rigid_bodies": 8,
+     "colliders": 9,
+     "max_attachment_gap_m": 0.0,
+     "gap_to_support_m": 0.0
+    },
+    "controller": {
+     "test_move_ok": true,
+     "max_error_rad": 0.098,
+     "worst_joint": "wrist_3_joint",
+     "blocked": []
+    },
+    "validate": {
+     "ok": false,
+     "causes": [
+      "collision"
+     ],
+     "issues": [
+      {
+       "cause": "collision",
+       "check": "physics_check",
+       "detail": "/World/Ur10e9/root_joint/base: has geometry but no collider"
+      }
+     ],
+     "blocked_one_way": [
+      "shoulder_lift_joint"
+     ]
+    }
+   },
+   "summary": "Built ur10e_9 (UR10e with an Orbbec Gemini 335L on wrist_3_link) and onboarded it with 6 DOF. The one reported issue is that the base link has no collider; the stability check also shows shoulder_lift_joint blocked in one direction on the demo move, not counted as an issue.",
+   "actions_seen": [
+    "build_robot",
+    "check_physics",
+    "check_stability",
+    "get_joint_state",
+    "get_scene_state",
+    "inspect_upload",
+    "onboard_robot",
+    "test_move"
+   ]
+  },
+  "agent_run": "agent run finished: success, 27 turns, $0.26",
+  "on_stage": [
+   "ur10e_9"
+  ],
+  "robot_key": "ur10e_9",
+  "camera_check": {
+   "camera": "/World/Ur10e9/root_joint/cam_camera_mount/camera_asset/model/camera_rgb/Camera_rgb",
+   "created": false,
+   "mount_link": "/World/Ur10e9/root_joint/wrist_3_link",
+   "pose": {
+    "position_m": [
+     0.5073,
+     0.3214,
+     1.8162
+    ],
+    "looks_along": [
+     0.0,
+     -0.707,
+     0.707
+    ]
+   },
+   "follows_mount_link": [
+    {
+     "joint": "shoulder_pan_joint",
+     "position_mm": 0.0,
+     "orientation_deg": 0.0
+    },
+    {
+     "joint": "wrist_1_joint",
+     "position_mm": 0.0,
+     "orientation_deg": 0.0
+    }
+   ],
+   "image": {
+    "ok": true,
+    "path": "/workspace/agentic_robotics/runs/captures/ur10e__orbbec.png",
+    "shape": [
+     480,
+     640,
+     4
+    ],
+    "std": 1.96,
+    "nonblank": true
+   }
+  },
+  "seconds": 109.9
+ },
+ "openmanipulator_y__none": {
+  "run": "openmanipulator_y__none",
+  "robot": "openmanipulator_y",
+  "camera": "none",
+  "restart_s": 18.5,
+  "upload": {
+   "upload_id": "u1a2bdf4310e",
+   "files": 14,
+   "bytes": 18998089
+  },
+  "job": {
+   "job_id": "j261228184026f467",
+   "robot_key": "omy_f3m",
+   "camera_kind": null
+  },
+  "job_status": "failed",
+  "agent_log": "/home/saumy/agentic_robotics/jobs/j261228184026f467/agent.log",
+  "result": {
+   "status": "failed",
+   "robot_key": "omy_f3m",
+   "failed_stage": "onboard",
+   "stages": {
+    "intake": {
+     "ok": true,
+     "movable_joints": 10,
+     "camera": false,
+     "warnings": [
+      "mimic joints present: driven as independent joints",
+      "3 leaf links: the end effector is ambiguous"
+     ]
+    },
+    "build": {
+     "ok": true,
+     "usd_path": "/home/saumy/agentic_robotics/usd/robots/custom/omy_f3m/omy_f3m.usd",
+     "usd_joint_count": 10,
+     "camera_attached": false,
+     "warnings": [
+      "mimic joints present: driven as independent joints",
+      "3 leaf links: the end effector is ambiguous",
+      "importer mimic constraint removed for rh_l1, rh_l2, rh_r2"
+     ]
+    },
+    "onboard": {
+     "ok": false,
+     "num_dof": 10,
+     "dof_match_expected": false,
+     "drives_configured": true,
+     "table_and_robot_in_scene": true,
+     "position_z": -3.4028234663852886e+38
+    }
+   },
+   "summary": "The omy_f3m robot USD was built with all 10 joints. Onboarding failed because dof_match_expected is false (apparently a gripper joint order difference) and the reported robot height is invalid (-3.4e38). Physics, controller and validation were not run.",
+   "actions_seen": [
+    "build_robot",
+    "get_scene_state",
+    "inspect_upload",
+    "onboard_robot"
+   ]
+  },
+  "agent_run": "agent run finished: success, 17 turns, $0.17",
+  "on_stage": [
+   "omy_f3m"
+  ],
+  "robot_key": "omy_f3m",
+  "seconds": 58.7
+ },
+ "openmanipulator_y__realsense": {
+  "run": "openmanipulator_y__realsense",
+  "robot": "openmanipulator_y",
+  "camera": "realsense",
+  "restart_s": 18.5,
+  "upload": {
+   "upload_id": "u1a2bdf51644",
+   "files": 14,
+   "bytes": 18998089
+  },
+  "camera_import": {
+   "upload_id": "u1a2bdf51644",
+   "files": 10,
+   "bytes": 45996126,
+   "camera": "camera/realsense-d435i-urdf/realsense-d435i/realsense-d435i.urdf"
+  },
+  "job": {
+   "job_id": "j2612281841253ecc",
+   "robot_key": "omy_f3m_2",
+   "camera_kind": "urdf"
+  },
+  "job_status": "failed",
+  "agent_log": "/home/saumy/agentic_robotics/jobs/j2612281841253ecc/agent.log",
+  "result": {
+   "status": "failed",
+   "robot_key": "omy_f3m_2",
+   "failed_stage": "onboard",
+   "stages": {
+    "intake": {
+     "ok": true,
+     "mount_link": "end_effector_link",
+     "reason": "URDF names it as the end effector; other candidates are fingertips",
+     "camera": "camera/realsense-d435i-urdf/realsense-d435i/realsense-d435i.urdf"
+    },
+    "build": {
+     "ok": true,
+     "usd_path": "/home/saumy/agentic_robotics/usd/robots/custom/omy_f3m_2/omy_f3m_2.usd",
+     "usd_joint_count": 10,
+     "movable_joints": 10,
+     "camera_attached": true,
+     "placement": {
+      "mode": "origin",
+      "face": null,
+      "mount_xyz": "0 0 0"
+     },
+     "warnings": [
+      "mimic joints driven as independent joints, not mirrored",
+      "3 leaf links: end effector ambiguous",
+      "importer mimic constraint removed for rh_l1, rh_l2, rh_r2",
+      "camera URDF is geometry only, no render camera prim",
+      "camera not auto-placed: at end_effector_link origin"
+     ]
+    },
+    "onboard": {
+     "ok": false,
+     "num_dof": 10,
+     "usd_joint_count": 10,
+     "dof_match_expected": false,
+     "drives_configured": true,
+     "table_and_robot_in_scene": true,
+     "position_z_m": -3.4028234663852886e+38
+    }
+   },
+   "summary": "omy_f3m_2 was built with the D435i at the end_effector_link origin (not auto-placed). Onboarding failed: dof_match_expected is false and the reported base height (about -3.4e38 m) is invalid, so physics, controller and stability checks were not run.",
+   "actions_seen": [
+    "build_robot",
+    "get_scene_state",
+    "inspect_upload",
+    "onboard_robot"
+   ]
+  },
+  "agent_run": "agent run finished: success, 18 turns, $0.22",
+  "on_stage": [
+   "omy_f3m_2"
+  ],
+  "robot_key": "omy_f3m_2",
+  "camera_check": {
+   "camera": "/World/OmyF3m2/root_joint/cam_d435i/view_camera",
+   "created": true,
+   "mount_link": "/World/OmyF3m2/root_joint/end_effector_link",
+   "pose": {
+    "position_m": [
+     0.376,
+     -0.357,
+     -3.4028234663852886e+38
+    ],
+    "looks_along": [
+     1.0,
+     0.0,
+     -0.0
+    ]
+   },
+   "follows_mount_link": [
+    {
+     "joint": "joint1",
+     "position_mm": 0.0,
+     "orientation_deg": 0.0
+    },
+    {
+     "joint": "joint4",
+     "position_mm": 0.0,
+     "orientation_deg": 0.0
+    }
+   ],
+   "image": {
+    "ok": true,
+    "path": "/workspace/agentic_robotics/runs/captures/openmanipulator_y__realsense.png",
+    "shape": [
+     480,
+     640,
+     4
+    ],
+    "std": 0.0,
+    "nonblank": false
+   }
+  },
+  "seconds": 83.8
+ },
+ "openmanipulator_y__orbbec": {
+  "run": "openmanipulator_y__orbbec",
+  "robot": "openmanipulator_y",
+  "camera": "orbbec",
+  "restart_s": 18.3,
+  "upload": {
+   "upload_id": "u1a2bdf65c69",
+   "files": 14,
+   "bytes": 18998089
+  },
+  "camera_import": {
+   "upload_id": "u1a2bdf65c69",
+   "files": 1,
+   "bytes": 13763220,
+   "camera": "camera/Orbbec_Gemini335L_Depth_09_26_2025.usd"
+  },
+  "job": {
+   "job_id": "j2612281842495462",
+   "robot_key": "omy_f3m_3",
+   "camera_kind": "usd"
+  },
+  "job_status": "failed",
+  "agent_log": "/home/saumy/agentic_robotics/jobs/j2612281842495462/agent.log",
+  "result": {
+   "status": "failed",
+   "robot_key": "omy_f3m_3",
+   "failed_stage": "onboard",
+   "stages": {
+    "intake": {
+     "ok": true,
+     "movable_joints": 10,
+     "mount_link": "end_effector_link",
+     "mount_reason": "fixed tip frame on the flange; other candidates are gripper fingers"
+    },
+    "build": {
+     "ok": true,
+     "usd_path": "/home/saumy/agentic_robotics/usd/robots/custom/omy_f3m_3/omy_f3m_3.usd",
+     "usd_joint_count": 10,
+     "camera_attached": true,
+     "placement": "origin (not auto-placed), offset 0",
+     "warnings": [
+      "mimic joints driven independently; importer mimic constraint removed for rh_l1, rh_l2, rh_r2",
+      "3 leaf links: end effector ambiguous",
+      "camera geometry was 0.99 m from its origin and was re-centred",
+      "camera not auto-placed: mount link has no geometry or is centred on its origin"
+     ]
+    },
+    "onboard": {
+     "ok": false,
+     "num_dof": 10,
+     "dof_match_expected": false,
+     "drives_configured": true,
+     "position_z": -3.4028234663852886e+38,
+     "table_and_robot_in_scene": true
+    }
+   },
+   "summary": "Built omy_f3m_3 with the Orbbec camera on end_effector_link (10 joints), but the camera was not auto-placed. Onboarding failed: dof_match_expected is false and the reported robot z position is invalid (-3.4e38), so physics, controller and stability checks were not run.",
+   "actions_seen": [
+    "build_robot",
+    "get_scene_state",
+    "inspect_upload",
+    "onboard_robot"
+   ]
+  },
+  "agent_run": "agent run finished: success, 18 turns, $0.21",
+  "on_stage": [
+   "omy_f3m_3"
+  ],
+  "robot_key": "omy_f3m_3",
+  "camera_check": {
+   "camera": "/World/OmyF3m3/root_joint/cam_camera_mount/camera_asset/model/camera_rgb/Camera_rgb",
+   "created": false,
+   "mount_link": "/World/OmyF3m3/root_joint/end_effector_link",
+   "pose": {
+    "position_m": [
+     0.3063,
+     -0.2747,
+     -3.4028234663852886e+38
+    ],
+    "looks_along": [
+     -0.0,
+     1.0,
+     0.0
+    ]
+   },
+   "follows_mount_link": [
+    {
+     "joint": "joint1",
+     "position_mm": 0.0,
+     "orientation_deg": 0.0
+    },
+    {
+     "joint": "joint4",
+     "position_mm": 0.0,
+     "orientation_deg": 0.0
+    }
+   ],
+   "image": {
+    "ok": true,
+    "path": "/workspace/agentic_robotics/runs/captures/openmanipulator_y__orbbec.png",
+    "shape": [
+     480,
+     640,
+     4
+    ],
+    "std": 0.0,
+    "nonblank": false
+   }
+  },
+  "seconds": 75.6
+ }
+}
