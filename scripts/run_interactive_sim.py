@@ -82,6 +82,7 @@ def _onboard_robot(robot: str, position=None) -> dict:
     explicit = bool(position)
     position = list(position) if position else table_mount_position()
     report, articulation = onboard_robot(world, spec, position=position, rest_on=None if explicit else TABLE_PATH)
+    spec = spec.in_order(list(articulation.dof_names)) or spec  # limits and home by the sim's joint order
     onboarded[robot] = _OnboardedRobot(articulation=articulation, controller=ArmController(articulation, spec, world))
     return report
 
@@ -225,6 +226,7 @@ def _check_stability(robot: str) -> dict:
     if entry is None:
         return {"error": f"'{robot}' has not been onboarded yet in this session. Call onboard_robot first."}
     spec = get_robot(robot)
+    spec = spec.in_order(entry.controller.get_joint_state()["joint_names"]) or spec  # same order the controller uses
     step("Stability audit: joint state, hold drift/jitter, demo-move tracking, repeatability (the arm will move)")
     result = check_robot_stability(world, get_current_stage(), entry.controller, spec, support_prim_path=TABLE_PATH, render=True)
     step("Stability: " + ("no issues" if result["ok"] else f"{len(result['issues'])} issue(s), likely cause(s): {', '.join(result['causes'])}"))

@@ -69,7 +69,13 @@ def onboard_robot(world, spec: RobotSpec, position=None, rest_on: str | None = N
     report["num_dof"] = articulation.num_dof
     report["dof_names"] = list(articulation.dof_names)
     report["expected_joint_names"] = list(spec.joint_names)
-    report["dof_match_expected"] = list(articulation.dof_names) == list(spec.joint_names)
+    # The sim orders joints by tree depth, the URDF by file order (a gripper's
+    # branches differ). Same names in another order is fine: the caller takes
+    # the spec in the sim's order, so position-based limits stay correct.
+    ordered = spec.in_order(list(articulation.dof_names))
+    report["dof_match_expected"] = ordered is not None
+    report["dof_order_adjusted"] = ordered is not None and ordered.joint_names != spec.joint_names
+    spec = ordered or spec
 
     step("Configuring joint drives (stiffness, damping, effort limits)")
     _configure_drives(articulation, spec)

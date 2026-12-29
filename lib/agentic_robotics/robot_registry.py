@@ -43,6 +43,17 @@ class RobotSpec:
     def joint_names(self):
         return tuple(j.name for j in self.joints)
 
+    def in_order(self, names):
+        """This spec with joints and home position listed in `names` order
+        (the order the sim's articulation uses), or None if the joint names
+        differ. The controller indexes limits and home by position."""
+        index = {j.name: i for i, j in enumerate(self.joints)}
+        if len(names) != len(index) or set(names) != set(index):
+            return None
+        order = [index[n] for n in names]
+        return replace(self, joints=tuple(self.joints[i] for i in order),
+                       home_position=tuple(self.home_position[i] for i in order))
+
     @property
     def num_dof(self):
         return len(self.joints)
