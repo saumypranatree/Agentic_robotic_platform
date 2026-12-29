@@ -107,6 +107,29 @@ def inspect_urdf(path) -> dict:
     else:
         end_effector = leaves[0] if len(leaves) == 1 else None
         candidates.extend(leaves)
+        if end_effector is None:
+            # A tool-frame leaf: the only leaf on a fixed joint, while every other leaf is a finger on a
+            # movable joint hanging below the same link, and that link sits at the end of the arm (more
+            # movable joints above it than fingers below it, so a fixed `head` on a torso does not count).
+            # The gripper and that frame share one tip, so the frame is the end effector. Any other layout
+            # stays ambiguous (the caller must choose).
+            def movable_joints_up_to(link, stop):
+                """Movable joints from `link` up to `stop` (None if `stop` is not above it)."""
+                count = 0
+                while link in parent_of:
+                    joint, link = parent_of[link]
+                    count += joints[joint]["type"] in MOVABLE
+                    if link == stop:
+                        return count
+                return count if stop is None else None
+            fixed_leaves = [l for l in leaves if joints[parent_of[l][0]]["type"] == "fixed"]
+            moving_leaves = [l for l in leaves if joints[parent_of[l][0]]["type"] in MOVABLE]
+            if len(fixed_leaves) == 1 and moving_leaves and len(fixed_leaves) + len(moving_leaves) == len(leaves):
+                tip = parent_of[fixed_leaves[0]][1]
+                fingers = [movable_joints_up_to(m, tip) for m in moving_leaves]
+                if None not in fingers and movable_joints_up_to(tip, None) >= max(fingers):
+                    end_effector = fixed_leaves[0]
+                    candidates[:] = [end_effector]
     if end_effector is None:
         warnings.append(f"{len(leaves)} leaf links: the end effector is ambiguous, confirm it")
 

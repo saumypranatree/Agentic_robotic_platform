@@ -29,8 +29,9 @@ Without a camera all six stages still run; stage 2 builds the plain robot.
 `end_effector`, `candidates` (arm tip links), `gripper_links`, `warnings`, `camera_usd_candidates`, `camera_urdf_candidates`.
 No camera (`camera: null`): no mount link is needed, skip the rest. With a camera: if `mount.mode` is `link`, use
 `mount.link` after checking it is in `links`; otherwise the mount link is the one entry in `candidates` that equals
-`end_effector`. None or several: do NOT choose. Only if reading the URDF (`Read` the file under `uploads/<id>/`) makes the
-arm tip unambiguous, say why; otherwise stop and report the candidates. A gripper is no reason to mount on a finger.
+`end_effector`. If `end_effector` is null the code could not decide: do NOT choose, not even after reading the URDF. Stop
+and report the `candidates` and that the job must be resubmitted with mount mode `link` and the chosen link. A gripper is
+no reason to mount on a finger.
 
 **Stage 2 (build).** `python3 scripts/sim_cli.py build_robot '{"upload_id": "<id>", "key": "<robot_key>", "display_name": "<name>", ...}'`
 - With a camera add `"mount_link": "<link>"`, `"camera_usd": "<path>"` (kind usd) or `"camera_urdf": "<path>"` (kind urdf, never both),
