@@ -263,14 +263,27 @@ def _attachment_info(stage, root, bodies, body_paths, UsdPhysics, UsdGeom, Usd, 
 def _base_prim(stage, root, UsdPhysics, Usd):
     """The link pinned to the world (body1 of a joint with an empty body0):
     the part of a fixed-base robot that actually rests on a surface. Falls
-    back to the whole robot for free-floating ones."""
-    for prim in Usd.PrimRange(root, Usd.TraverseInstanceProxies()):
-        if prim.IsA(UsdPhysics.Joint):
-            joint = UsdPhysics.Joint(prim)
-            if not joint.GetBody0Rel().GetTargets():
-                targets = joint.GetBody1Rel().GetTargets()
-                if targets and stage.GetPrimAtPath(targets[0]).IsValid():
-                    return stage.GetPrimAtPath(targets[0])
+    back to the whole robot for free-floating ones. A URDF `world` frame is
+    often the pinned link but has no geometry (its box is empty, so its
+    height reads as +-3.4e38): follow the joints down to the first link that
+    does."""
+    from pxr import UsdGeom
+
+    joints = [UsdPhysics.Joint(p) for p in Usd.PrimRange(root, Usd.TraverseInstanceProxies()) if p.IsA(UsdPhysics.Joint)]
+
+    def target(joint, rel):
+        targets = getattr(joint, rel)().GetTargets()
+        prim = stage.GetPrimAtPath(targets[0]) if targets else None
+        return prim if prim is not None and prim.IsValid() else None
+
+    base = next((target(j, "GetBody1Rel") for j in joints if not j.GetBody0Rel().GetTargets() and target(j, "GetBody1Rel")), None)
+    seen = set()
+    while base is not None and str(base.GetPath()) not in seen:
+        seen.add(str(base.GetPath()))
+        if any(p.IsA(UsdGeom.Gprim) for p in Usd.PrimRange(base, Usd.TraverseInstanceProxies())):
+            return base
+        below = (target(j, "GetBody1Rel") for j in joints if target(j, "GetBody0Rel") == base)
+        base = next((b for b in below if b is not None), None)
     return root
 
 
