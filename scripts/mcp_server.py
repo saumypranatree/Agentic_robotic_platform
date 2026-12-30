@@ -154,7 +154,7 @@ def _upload_file(upload_id: str, rel: str, path: Path) -> str | None:
 
 @mcp.tool()
 def upload_robot_folder(folder: str, camera_usd: str | None = None) -> dict:
-    """Upload a robot folder (URDF + meshes) from this machine, and optionally one camera USD file, to the sim.
+    """Upload a robot folder (URDF + meshes, or the robot's USD) from this machine, and optionally one camera USD file, to the sim.
     Returns an upload_id for inspect_upload and build_robot. The sim applies its own limits (file types, sizes,
     paths); files it refuses are listed under 'refused'. Only .urdf, mesh, image and .usd files are sent."""
     from agentic_robotics.upload import ALLOWED_EXT, MAX_FILE_BYTES

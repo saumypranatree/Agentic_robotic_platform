@@ -21,7 +21,7 @@ JOBS_ROOT = REPO_ROOT / "jobs"
 QUEUED, RUNNING, OK, FINDINGS, FAILED = "queued", "running", "ok", "findings", "failed"
 FINISHED = (OK, FINDINGS, FAILED)
 _ID_RE = re.compile(r"^j[a-z0-9]{6,24}$")
-_LOG_TAIL = 40
+_LOG_TAIL = 2000  # a whole job: the dashboard counts lines, so a shorter tail would stop it updating
 
 
 class JobError(ValueError):
@@ -47,7 +47,8 @@ def _write_json(path: Path, data: dict) -> None:
 
 
 def new_job(upload_id: str, camera: dict | None, robot_key: str, display_name: str,
-            xyz: str = "0 0 0", rpy: str = "0 0 0", root: Path = JOBS_ROOT, mount: dict | None = None, auto_place: bool = True) -> dict:
+            xyz: str = "0 0 0", rpy: str = "0 0 0", root: Path = JOBS_ROOT, mount: dict | None = None, auto_place: bool = True,
+            replace_gripper: bool = False, camera_mass_kg: float | None = None) -> dict:
     """camera = {"kind": "usd" | "urdf", "path": "<relative path in the upload>"}, or None for a robot without a camera
     mount = {"mode": "end_effector"} (the agents find the arm's tip) or {"mode": "link", "link": "<name>"}
     (the user chose the link the camera is clamped to)."""
@@ -63,7 +64,8 @@ def new_job(upload_id: str, camera: dict | None, robot_key: str, display_name: s
     mount = mount or {"mode": "end_effector"}
     if mount.get("mode") not in ("end_effector", "link") or (mount["mode"] == "link" and not mount.get("link")):
         raise JobError("mount must be {'mode': 'end_effector'} or {'mode': 'link', 'link': <name>}")
-    job = {"id": job_id, "upload_id": upload_id, "camera": camera, "mount": mount, "auto_place": auto_place, "robot_key": robot_key,
+    job = {"id": job_id, "upload_id": upload_id, "camera": camera, "mount": mount, "auto_place": auto_place,
+           "replace_gripper": bool(replace_gripper), "camera_mass_kg": camera_mass_kg, "robot_key": robot_key,
            "display_name": display_name, "xyz": xyz, "rpy": rpy, "status": QUEUED, "stage": "queued",
            "summary": "", "created": now, "updated": now}
     _write_json(folder / "job.json", job)

@@ -193,6 +193,68 @@ def _gprim_boxes(body, body_paths, UsdGeom, Usd, Gf, frame):
     return out
 
 
+def surface_reach(body, body_paths, frame, axis: int, sign: int, centre, radius: float) -> float | None:
+    """How far along `axis` (towards `sign`) the link's visible surface goes within `radius` of the line through
+    `centre`: the coordinate of the face a device there really meets. Parts further off that line (a camera built into
+    the side of a wrist) do not count. None when nothing of the link is that close to the line."""
+    import numpy as np
+    from pxr import Gf, Usd, UsdGeom
+
+    n = 6  # each triangle is sampled on a grid this fine: a flat face may have no vertex inside the radius
+    grid = np.array([(i, j, n - i - j) for i in range(n + 1) for j in range(n + 1 - i)], dtype=float) / n
+    xforms = UsdGeom.XformCache()
+    to_frame = xforms.GetLocalToWorldTransform(frame).GetInverse()
+    across = [i for i in range(3) if i != axis]
+    best = None
+    for prim, box in _gprim_boxes(body, body_paths, UsdGeom, Usd, Gf, frame):
+        if not prim.IsA(UsdGeom.Mesh):
+            points = np.array([box.GetCorner(i) for i in range(8)])
+        else:
+            m = np.array(xforms.GetLocalToWorldTransform(prim) * to_frame)
+            mesh = UsdGeom.Mesh(prim)
+            v = np.asarray(mesh.GetPointsAttr().Get(), dtype=float) @ m[:3, :3] + m[3, :3]
+            index, triangles, at = mesh.GetFaceVertexIndicesAttr().Get(), [], 0
+            for count in mesh.GetFaceVertexCountsAttr().Get():
+                triangles.extend((index[at], index[at + k], index[at + k + 1]) for k in range(1, count - 1))
+                at += count
+            if not triangles:
+                continue
+            points = (grid @ v[np.array(triangles)]).reshape(-1, 3)
+        near = np.hypot(*(points[:, i] - centre[i] for i in across)) <= radius
+        if near.any():
+            reach = float((points[near, axis] * sign).max()) * sign
+            if best is None or reach * sign > best * sign:
+                best = reach
+    return best
+
+
+def mesh_range(root, frame):
+    """Tight box (Gf.Range3d) of everything visible under `root`, in the axes of `frame`, from the mesh points.
+
+    BBoxCache boxes the parts in world axes first, so for a link tilted in the world it returns a box around a tilted
+    box: a camera on the Panda's hand came out five times its real volume."""
+    import numpy as np
+    from pxr import Gf, Usd, UsdGeom
+
+    xforms, total = UsdGeom.XformCache(), Gf.Range3d()
+    to_frame = xforms.GetLocalToWorldTransform(frame).GetInverse()
+    boxes = UsdGeom.BBoxCache(Usd.TimeCode.Default(), [UsdGeom.Tokens.default_, UsdGeom.Tokens.render])
+    for prim in Usd.PrimRange(root, Usd.TraverseInstanceProxies()):
+        if not prim.IsA(UsdGeom.Gprim) or UsdGeom.Imageable(prim).ComputeVisibility() == UsdGeom.Tokens.invisible \
+                or UsdGeom.Imageable(prim).ComputePurpose() not in (UsdGeom.Tokens.default_, UsdGeom.Tokens.render):
+            continue
+        m = xforms.GetLocalToWorldTransform(prim) * to_frame
+        points = UsdGeom.PointBased(prim).GetPointsAttr().Get() if prim.IsA(UsdGeom.PointBased) else None
+        if points:
+            n = np.asarray(points, dtype=float) @ np.array(m)[:3, :3] + np.array(m)[3, :3]
+            total.UnionWith(Gf.Range3d(Gf.Vec3d(*n.min(0).tolist()), Gf.Vec3d(*n.max(0).tolist())))
+        elif not prim.IsA(UsdGeom.PointBased):  # a cube, sphere, ...: its own extent, turned once
+            box = boxes.ComputeUntransformedBound(prim)
+            box.Transform(m)
+            total.UnionWith(box.ComputeAlignedRange())
+    return total
+
+
 def _own_range(body, body_paths, UsdGeom, Usd, Gf, frame):
     """Box of the geometry that belongs to this link, in the local frame of `frame`, or None."""
     box = None

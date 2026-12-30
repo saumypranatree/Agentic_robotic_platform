@@ -116,13 +116,34 @@ def main():
     assert p["spec"].num_dof == 6 and p["spec"].joint_names == tuple(f"joint{i}" for i in range(1, 7))
     assert not ({"link7", "link8"} & links_of(p["variant_urdf"])), "gripper links still present"
     assert "cam_camera_mount" in links_of(p["variant_urdf"])
+    # camera mass: given, carried to the build, and validated
+    massed = B.prepare_variant(**{**kw, "camera_mass_kg": 0.072})
+    assert massed["camera_mass_kg"] == 0.072 and massed["mount_link"] == "link6"
+    assert B.prepare_variant(**kw)["camera_mass_kg"] is None
+    ur_nogrip = Path(tempfile.mkdtemp())
+    make_upload(ur_nogrip)
+    urdf_in = ur_nogrip / "t1" / "robot" / "agilex-piper" / "agilex-piper.urdf"
+    root_el = ET.parse(urdf_in).getroot()
+    for el in list(root_el):  # a gripper-less arm: drop the two finger joints and links
+        if el.get("name") in ("joint7", "joint8", "link7", "link8"):
+            root_el.remove(el)
+    ET.ElementTree(root_el).write(urdf_in)
+    bare = B.prepare_variant(**{**kw, "key": "piper_bare", "upload_root": ur_nogrip, "replace_gripper": True})
+    assert bare["spec"].num_dof == 6 and not bare["removed_gripper"] and "cam_camera_mount" in links_of(bare["variant_urdf"])
+    assert any("no gripper was detected" in w for w in bare["warnings"]), bare["warnings"]
+    fails(lambda: B.prepare_variant(**{**kw, "camera_mass_kg": 0}), "mass must be above 0")
+    fails(lambda: B.prepare_variant(**{**kw, "camera_mass_kg": 50}), "at most")
+    mass, inertia, estimated = B.box_mass_inertia((0.09, 0.025, 0.025))
+    assert estimated and abs(mass - 0.05625) < 1e-9 and inertia[0] < inertia[1] == inertia[2]
+    mass, _, estimated = B.box_mass_inertia((0.09, 0.025, 0.025), 0.072)
+    assert not estimated and mass == 0.072
     # joints keep base->tip order and the spec's units
     assert all(j.unit == "rad" for j in p["spec"].joints)
 
     # refusals
     fails(lambda: B.prepare_variant(**{**kw, "key": "so101"}), "built-in")
     fails(lambda: B.prepare_variant(**{**kw, "key": "Bad Key"}), "lowercase")
-    fails(lambda: B.prepare_variant(**{**kw, "mount_link": "nope"}), "not in the URDF")
+    fails(lambda: B.prepare_variant(**{**kw, "mount_link": "nope"}), "not in the robot")
     fails(lambda: B.prepare_variant(**{**kw, "camera_usd": None, "replace_gripper": True}), "only applies when a camera")
     fails(lambda: B.prepare_variant(**{**kw, "camera_usd": "camera/other.usd"}), "not in the upload")
     fails(lambda: B.inspect_upload("nope", root=ur), "no upload")

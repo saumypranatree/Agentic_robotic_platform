@@ -3,9 +3,8 @@
 Three cases, one function (`view_path`):
   * the camera USD carries real camera prims (OAK, Orbbec, the built-in reBot camera): look through one of those;
   * the camera is a device URDF (geometry only, e.g. a RealSense body): a camera prim is created on it, looking
-    outward from the mount, along the tool axis the device was placed on (see placement.py). The device's own lens
-    side cannot be read from its meshes (their materials span the whole body), so this is the "eye in hand" view and
-    the result says so;
+    outward from the mount, along the tool axis the device was placed on (see placement.py). The build turns the
+    device's lens side that way when it can be read from its lens parts (`lens_axes`); intrinsics are generic;
   * no camera at all: nothing to view.
 
 Only `pick_camera` is pure (tested without Isaac Sim); the rest needs pxr / omni.kit and
@@ -34,6 +33,104 @@ def pick_camera(paths: list[str]) -> str | None:
         if hit:
             return hit
     return ordered[0]
+
+
+LENS_PART = re.compile(r"lens|pupil|glass", re.I)
+
+
+def lens_axes(stage, device, frame) -> dict | None:
+    """Where a camera device looks and which way is up, as directions in the `frame` prim's axes.
+
+    From its own camera prim when it has one (a USD camera looks along -Z, +Y up), else from the side of the body its
+    lens parts (mesh or material named lens/pupil/glass) sit on. None when neither tells: the caller must not guess."""
+    from pxr import Gf, Usd, UsdGeom, UsdShade
+
+    from .placement import lens_from_parts, up_from_shape
+
+    cache = UsdGeom.XformCache()
+    to_frame = cache.GetLocalToWorldTransform(frame).GetInverse()
+    prims = list(Usd.PrimRange(device, Usd.TraverseInstanceProxies()))
+    chosen = pick_camera([str(p.GetPath()) for p in prims if p.IsA(UsdGeom.Camera) and p.GetName() != VIEW_NAME])
+    if chosen:
+        m = cache.GetLocalToWorldTransform(stage.GetPrimAtPath(chosen)) * to_frame
+        return {"lens": list(m.TransformDir(Gf.Vec3d(0, 0, -1)).GetNormalized()),
+                "up": list(m.TransformDir(Gf.Vec3d(0, 1, 0)).GetNormalized()), "source": f"camera prim {chosen.rsplit('/', 1)[-1]}"}
+    boxes = UsdGeom.BBoxCache(Usd.TimeCode.Default(), [UsdGeom.Tokens.default_, UsdGeom.Tokens.render])
+    body, lens = Gf.Range3d(), Gf.Range3d()
+    for p in prims:
+        if not p.IsA(UsdGeom.Mesh):
+            continue
+        r = boxes.ComputeRelativeBound(p, device).ComputeAlignedRange()
+        body.UnionWith(r)
+        material = UsdShade.MaterialBindingAPI(p).ComputeBoundMaterial()[0]
+        if LENS_PART.search(p.GetName()) or LENS_PART.search(p.GetParent().GetName()) or (
+                material and LENS_PART.search(material.GetPrim().GetName())):
+            lens.UnionWith(r)
+    if lens.IsEmpty():
+        return None
+    as_box = lambda r: (tuple(r.GetMin()), tuple(r.GetMax()))  # noqa: E731
+    look = lens_from_parts(as_box(body), as_box(lens))
+    if look is None:
+        return None
+    m = cache.GetLocalToWorldTransform(device) * to_frame
+    turn = lambda v: list(m.TransformDir(Gf.Vec3d(*v)).GetNormalized())  # noqa: E731
+    return {"lens": turn(look), "up": turn(up_from_shape(as_box(body), look)), "source": "lens parts of the model"}
+
+
+def tool_face(stage, link, bare: bool = False) -> tuple[tuple[int, int], tuple] | None:
+    """((axis index, sign), a point on the rotation axis = the flange centre) of the face of `link` a tool bolts onto, in the link's own axes: square to the arm's last
+    rotation axis, on the side away from the link before it. None when the joints do not tell (no rotation above the
+    link, or its axis is not along one of the link's axes). Fixed joints in between are walked through."""
+    from pxr import Gf, Usd, UsdGeom, UsdPhysics
+
+    from .physics_check import _own_range
+    from .placement import side_away_from
+
+    above, bodies, on_axis = {}, set(), None
+    for p in Usd.PrimRange(stage.GetPseudoRoot(), Usd.TraverseInstanceProxies()):
+        if p.HasAPI(UsdPhysics.RigidBodyAPI):
+            bodies.add(str(p.GetPath()))
+        if p.IsA(UsdPhysics.Joint):
+            for t in UsdPhysics.Joint(p).GetBody1Rel().GetTargets():
+                above.setdefault(str(t), p)
+
+    def box(body):
+        r = _own_range(body, bodies, UsdGeom, Usd, Gf, link)
+        return None if r is None else (tuple(r.GetMin()), tuple(r.GetMax()))
+
+    cache, body, seen, axis, before = UsdGeom.XformCache(), link, set(), None, []
+    while str(body.GetPath()) in above and str(body.GetPath()) not in seen:
+        seen.add(str(body.GetPath()))
+        joint = above[str(body.GetPath())]
+        parents = UsdPhysics.Joint(joint).GetBody0Rel().GetTargets()
+        if not parents:
+            break
+        if axis is None and joint.IsA(UsdPhysics.RevoluteJoint):
+            unit = Gf.Vec3d(*[float(a == UsdPhysics.RevoluteJoint(joint).GetAxisAttr().Get()) for a in "XYZ"])
+            local = Gf.Rotation(Gf.Quatd(UsdPhysics.Joint(joint).GetLocalRot1Attr().Get())).TransformDir(unit)
+            to_link = cache.GetLocalToWorldTransform(body) * cache.GetLocalToWorldTransform(link).GetInverse()
+            v = to_link.TransformDir(local).GetNormalized()
+            on_axis = tuple(to_link.Transform(Gf.Vec3d(UsdPhysics.Joint(joint).GetLocalPos1Attr().Get())))
+            axis = max(range(3), key=lambda i: abs(v[i]))
+            if abs(v[axis]) < 0.99:
+                return None
+        elif axis is None and not joint.IsA(UsdPhysics.FixedJoint):
+            return None
+        body = stage.GetPrimAtPath(parents[0])
+        before.append(body)
+        if axis is not None:
+            break
+    own = box(link)
+    if own is None and bare and on_axis:  # a link whose shape was taken off: judge by where its joint is
+        own = (on_axis, on_axis)
+    if axis is None or own is None:
+        return None
+    for parent in before:
+        parent_box = box(parent)
+        sign = side_away_from(own, parent_box, axis) if parent_box else None
+        if sign:
+            return (axis, sign), on_axis
+    return None
 
 
 def _robot_prims(stage, robot_prim_path):
@@ -71,7 +168,8 @@ def _create_view_camera(stage, device_path: str, body_paths: set) -> tuple[str, 
     notes, direction = [], None
     if mount is not None:
         link_box = _own_range(mount, body_paths, UsdGeom, Usd, Gf, mount)
-        face = outward_face(((*link_box.GetMin(),), (*link_box.GetMax(),))) if link_box is not None else None
+        tool = tool_face(stage, mount)
+        face = tool[0] if tool else outward_face(((*link_box.GetMin(),), (*link_box.GetMax(),))) if link_box is not None else None
         if face:
             axis, sign = face
             v = Gf.Vec3d(0, 0, 0)
@@ -88,6 +186,9 @@ def _create_view_camera(stage, device_path: str, body_paths: set) -> tuple[str, 
     ref = Gf.Vec3d(0, 0, 0)
     ref[least] = 1.0
     back = -f
+    lens = lens_axes(stage, device, device)
+    if lens and abs(sum(a * b for a, b in zip(lens["up"], f))) < 0.5:
+        ref = Gf.Vec3d(*lens["up"])  # the up the build levelled the device by
     right = Gf.Cross(ref, back).GetNormalized()
     up = Gf.Cross(back, right)
     rot = Gf.Matrix3d(right[0], right[1], right[2], up[0], up[1], up[2], back[0], back[1], back[2])
@@ -105,7 +206,7 @@ def _create_view_camera(stage, device_path: str, body_paths: set) -> tuple[str, 
     xf.ClearXformOpOrder()
     xf.AddTransformOp().Set(m)
     notes.append("this device is geometry only (no camera in its model): the view is an outward 'eye in hand' view, "
-                 "not necessarily the way its lens faces")
+                 "with generic intrinsics; the build report says whether the lens side was found (placement.lens_from)")
     return path, notes
 
 
@@ -192,6 +293,7 @@ def mount_frame(stage, camera_path: str) -> str | None:
 def relative_pose(stage, link_path: str, camera_path: str) -> tuple[list[float], list[float]]:
     """T_link_camera = inverse(T_world_link) * T_world_camera, as (xyz in m, rotation matrix rows flattened)."""
     rel = _world(stage, camera_path) * _world(stage, link_path).GetInverse()
+    rel = rel.RemoveScaleShear()  # a camera asset may carry a units scale; the rotation must be a pure one to compare
     return list(rel.ExtractTranslation()), [v for row in rel.ExtractRotationMatrix() for v in row]
 
 
@@ -229,3 +331,19 @@ def capture(camera_path: str, out_path: str, resolution=(640, 480), steps: int =
     Image.fromarray(img[..., :3]).save(out_path)
     return {"ok": True, "path": out_path, "shape": list(img.shape), "std": round(float(img[..., :3].std()), 2),
             "nonblank": bool(img[..., :3].std() > 1.0)}
+
+
+def capture_external(stage, target_path: str, out_path: str, offset=(0.45, -0.45, 0.3), resolution=(800, 600)) -> dict:
+    """A picture of the robot from outside: a temporary camera `offset` metres (world frame) away from the
+    prim `target_path`, looking at it. Shows how the camera sits on the arm (needs the running sim)."""
+    from pxr import Gf, UsdGeom
+
+    target = _world(stage, target_path).ExtractTranslation()
+    eye = target + Gf.Vec3d(*offset)
+    cam = UsdGeom.Camera.Define(stage, "/World/eval_view_camera")
+    xf = UsdGeom.Xformable(cam)
+    xf.ClearXformOpOrder()
+    xf.AddTransformOp().Set(Gf.Matrix4d().SetLookAt(eye, target, Gf.Vec3d(0, 0, 1)).GetInverse())
+    cam.GetFocalLengthAttr().Set(18.0)
+    cam.GetClippingRangeAttr().Set(Gf.Vec2f(0.02, 20.0))
+    return capture(str(cam.GetPath()), out_path, resolution=resolution)

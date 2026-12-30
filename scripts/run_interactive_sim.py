@@ -185,6 +185,23 @@ def _capture_camera(robot: str, camera: str | None = None, label: str | None = N
     return result
 
 
+def _capture_view(robot: str, label: str | None = None, target: str | None = None, offset: list | None = None) -> dict:
+    """A picture of the robot from outside, looking at its camera's mount link (or `target`), saved to runs/captures."""
+    if _require_onboarded(robot) is None:
+        return {"error": f"'{robot}' has not been onboarded yet in this session. Call onboard_robot first."}
+    stage = get_current_stage()
+    if target is None:
+        found = camera_view.view_path(stage, get_robot(robot).mount_prim, None)
+        target = camera_view.mount_frame(stage, found["camera"]) if "camera" in found else None
+    if not target:
+        return {"error": "no camera or target prim to look at; pass target=<prim path>"}
+    out = Path(__file__).resolve().parents[1] / "runs" / "captures"
+    out.mkdir(parents=True, exist_ok=True)
+    shot = camera_view.capture_external(stage, target, str(out / f"{label or robot}_outside.png"), **({"offset": tuple(offset)} if offset else {}))
+    step(f"Outside view of {target}: " + (shot["path"] if shot.get("ok") else str(shot)))
+    return {"target": target, "image": shot}
+
+
 def _view_reset() -> dict:
     return {"camera": camera_view.reset_view()}
 
@@ -243,7 +260,7 @@ def _inspect_upload(upload_id: str, urdf: str | None = None) -> dict:
 def _build_robot(upload_id: str, key: str, display_name: str, mount_link: str | None = None, urdf: str | None = None,
                  camera_usd: str | None = None, replace_gripper: bool = False,
                  xyz: str = "0 0 0", rpy: str = "0 0 0", camera_urdf: str | None = None,
-                 auto_place: bool = True) -> dict:
+                 auto_place: bool = True, camera_mass_kg: float | None = None) -> dict:
     """URDF upload (+ camera USD) -> registered robot with a final USD. Refuses
     to overwrite a robot that is on the stage right now."""
     if key in onboarded:
@@ -252,9 +269,16 @@ def _build_robot(upload_id: str, key: str, display_name: str, mount_link: str | 
         return robot_build.build_robot(upload_id=upload_id, key=key, display_name=display_name,
                                        mount_link=mount_link, urdf=urdf, camera_usd=camera_usd,
                                        replace_gripper=replace_gripper, xyz=xyz, rpy=rpy,
-                                       camera_urdf=camera_urdf, auto_place=auto_place)
+                                       camera_urdf=camera_urdf, auto_place=auto_place, camera_mass_kg=camera_mass_kg)
     except (robot_build.BuildError, robot_build.UrdfError) as exc:
         return {"error": str(exc)}
+
+
+def _usd_companions(path) -> list[str]:
+    """Every file a USD pulls in (sublayers, references, textures), as absolute paths."""
+    from pxr import UsdUtils
+    layers, assets, _missing = UsdUtils.ComputeAllDependencies(str(path))
+    return [layer.realPath for layer in layers if layer.realPath] + [str(a) for a in assets]
 
 
 def _import_path(path: str, kind: str, upload_id: str | None = None) -> dict:
@@ -264,7 +288,7 @@ def _import_path(path: str, kind: str, upload_id: str | None = None) -> dict:
     if first:
         upload_id = f"u{int(time.time() * 1000):x}"
     try:
-        out = upload.import_path(upload_id, path, kind, host_home=os.environ.get("HOST_HOME", ""))
+        out = upload.import_path(upload_id, path, kind, host_home=os.environ.get("HOST_HOME", ""), companions=_usd_companions)
     except upload.UploadError as exc:
         if first:
             upload.delete_upload(upload_id)  # nothing half-imported is left behind
@@ -275,7 +299,8 @@ def _import_path(path: str, kind: str, upload_id: str | None = None) -> dict:
 
 
 def _submit_job(upload_id: str, camera: str | None = None, xyz: str = "0 0 0", rpy: str = "0 0 0",
-                mount_mode: str = "end_effector", mount_link: str | None = None, auto_place: bool = True) -> dict:
+                mount_mode: str = "end_effector", mount_link: str | None = None, auto_place: bool = True,
+                replace_gripper: bool = False, camera_mass_kg: float | None = None) -> dict:
     """Queue the agent pipeline (a host watcher runs the orchestrator agent) for an uploaded
     robot, with an optional camera (none = the plain robot). Everything the agents are told is validated here,
     not taken from the browser."""
@@ -301,12 +326,20 @@ def _submit_job(upload_id: str, camera: str | None = None, xyz: str = "0 0 0", r
         if mount_mode not in ("end_effector", "link"):
             return {"error": f"mount_mode must be 'end_effector' or 'link', not {mount_mode!r}"}
         if mount_mode == "link" and mount_link not in info["links"]:
-            return {"error": f"link {mount_link!r} is not in the robot URDF; links: {info['links']}"}
+            return {"error": f"link {mount_link!r} is not in the robot; links: {info['links']}"}
         mount = {"mode": mount_mode, **({"link": mount_link} if mount_mode == "link" else {})}
+        if camera_mass_kg is not None:
+            try:
+                assert kind == "usd" and 0 < float(camera_mass_kg) <= robot_build.MAX_CAMERA_MASS_KG
+            except (AssertionError, TypeError, ValueError):
+                return {"error": f"camera mass must be a number above 0 and at most {robot_build.MAX_CAMERA_MASS_KG} kg, "
+                                 "and only applies to a camera USD (a camera URDF carries its own mass)"}
     else:
         xyz, rpy = "0 0 0", "0 0 0"  # nothing to place
+        replace_gripper, camera_mass_kg = False, None
     key = jobs.unique_key(info["suggested_key"], set(ROBOTS))
-    job = jobs.new_job(upload_id, {"kind": kind, "path": camera} if camera else None, key, info.get("robot") or key, xyz, rpy, mount=mount, auto_place=bool(auto_place))
+    job = jobs.new_job(upload_id, {"kind": kind, "path": camera} if camera else None, key, info.get("robot") or key, xyz, rpy, mount=mount, auto_place=bool(auto_place),
+                        replace_gripper=bool(replace_gripper), camera_mass_kg=camera_mass_kg)
     return {"job_id": job["id"], "robot_key": key, "camera_kind": kind}  # kind None: no camera
 
 
@@ -363,6 +396,7 @@ for name, fn in {
     "view_camera": _view_camera,
     "view_reset": _view_reset,
     "capture_camera": _capture_camera,
+    "capture_view": _capture_view,
     "submit_job": _submit_job,
     "job_status": _job_status,
     "shutdown": _shutdown,

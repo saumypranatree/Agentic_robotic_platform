@@ -124,7 +124,6 @@ def test_import_path():
     refused(f"{HOME}x/bots", "robot", "only paths inside")
     refused(f"{HOME}/bots/link", "robot", "symbolic link")
     refused(f"{HOME}/bots/missing", "robot", "nothing at")
-    refused(f"{HOME}/bots/cam.usd", "robot", "robot's folder")
     refused(f"{HOME}/bots/arm/meshes", "robot", "no .urdf")
     refused(f"{HOME}/bots/arm", "thing", "kind must be")
     refused(f"{HOME}/bots/arm/arm.urdf", "camera", "USD file")
@@ -139,6 +138,20 @@ def test_import_path():
         (big / f"m{i}.stl").write_bytes(b"x")
     refused(f"{HOME}/big", "robot", "usable files")
     assert not (root / "px").exists()
+    # a camera split over several USD files: what it references in its own folder comes along, nothing else
+    split = mount / "split"
+    (split / "tex").mkdir(parents=True)
+    for name in ("cam.usd", "parts.usd", "tex/a.png", "unrelated.usd"):
+        (split / name).write_bytes(b"x")
+    (mount / "outside.usd").write_bytes(b"x")
+    refs = [split / "cam.usd", split / "parts.usd", split / "tex" / "a.png", mount / "outside.usd", split / ".." / "outside.usd"]
+    out = U.import_path("split1", f"{HOME}/split/cam.usd", "camera", root=root, home_mount=mount, host_home=HOME, companions=lambda p: refs)
+    assert out["camera"] == "camera/cam.usd"
+    assert U.list_files("split1", root) == ["camera/cam.usd", "camera/parts.usd", "camera/tex/a.png"], U.list_files("split1", root)
+    # a robot may be a single USD file too, with the files it references
+    out = U.import_path("split2", f"{HOME}/split/cam.usd", "robot", root=root, home_mount=mount, host_home=HOME, companions=lambda p: refs)
+    assert "camera" not in out
+    assert U.list_files("split2", root) == ["robot/cam/cam.usd", "robot/cam/parts.usd", "robot/cam/tex/a.png"], U.list_files("split2", root)
     print("ok import_path")
 
 

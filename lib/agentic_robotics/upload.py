@@ -133,12 +133,14 @@ def _scan_source(folder: Path) -> list[Path]:
 
 
 def import_path(upload_id: str, host_path: str, kind: str, root: Path = UPLOAD_ROOT,
-                home_mount: Path = Path("/host_home"), host_home: str = "") -> dict:
+                home_mount: Path = Path("/host_home"), host_home: str = "", companions=None) -> dict:
     """Copy a robot or camera from a path the user typed into uploads/<id>/, as if it had been uploaded.
 
     host_path is a path on the user's machine; only paths inside their home folder (visible to the sim at
     home_mount, read-only) are accepted, never through a symlink, never through a hidden folder such as .ssh.
-    kind: "robot" (a folder, or a .urdf file meaning its folder), "camera" (a USD file, or a folder holding a URDF).
+    kind: "robot" (a folder, a .urdf file meaning its folder, or a USD file), "camera" (a USD file, or a folder holding a URDF).
+    companions(path) -> the files a single USD references; those in its own folder are copied with it (a robot or
+    camera is often split over several USD files). Without it only the named file is copied.
     Files land where the browser upload would put them: robot/<folder>/..., camera/<name> or camera/<folder>/...
     Returns {"upload_id", "camera"?: path, "files", "bytes"}.
     """
@@ -167,19 +169,23 @@ def import_path(upload_id: str, host_path: str, kind: str, root: Path = UPLOAD_R
     if src.is_file() and src.suffix.lower() == ".urdf" and kind == "robot":
         src = src.parent
     if src.is_file():
-        if kind == "robot":
-            raise UploadError("give the robot's folder (or its .urdf file): meshes live next to it")
+        if kind == "robot" and src.suffix.lower() not in (".usd", ".usda", ".usdc", ".usdz"):
+            raise UploadError("give the robot's folder, its .urdf file or its USD file")
         if src.suffix.lower() not in (".usd", ".usda", ".usdc", ".usdz"):
             raise UploadError("a single camera file must be a USD file; for a URDF camera give its folder")
-        files, prefix = [src], "camera"
-        camera = f"camera/{src.name}"
+        files, prefix = [src], "camera" if kind == "camera" else f"robot/{src.stem}"
+        for f in sorted({Path(c) for c in companions(src)} if companions else ()):
+            inside = f != src and f.is_relative_to(src.parent) and ".." not in f.parts
+            if inside and f.is_file() and f.suffix.lower() in ALLOWED_EXT and f.resolve().is_relative_to(src.parent.resolve()):
+                files.append(f)
+        camera = f"camera/{src.name}" if kind == "camera" else None
     elif src.is_dir():
         files = _scan_source(src)
         if not files:
             raise UploadError(f"no URDF, mesh, image or USD files under {text!r}")
         if kind == "robot":
-            if not any(f.suffix.lower() == ".urdf" for f in files):
-                raise UploadError(f"no .urdf file under {text!r}")
+            if not any(f.suffix.lower() in (".urdf", ".usd", ".usda", ".usdc", ".usdz") for f in files):
+                raise UploadError(f"no .urdf or USD file under {text!r}")
             prefix = f"robot/{src.name}"
         else:
             urdfs = [f for f in files if f.suffix.lower() == ".urdf"]
@@ -198,7 +204,7 @@ def import_path(upload_id: str, host_path: str, kind: str, root: Path = UPLOAD_R
         raise UploadError("the upload would go over the file-count or total-size limit")
     src_root = src.parent if src.is_file() else src
     for f in files:
-        dest = f"camera/{f.name}" if src.is_file() else f"{prefix}/{f.relative_to(src_root).as_posix()}"
+        dest = f"{prefix}/{f.relative_to(src_root).as_posix()}"
         with open(f, "rb") as stream:
             save_stream(upload_id, dest, stream, f.stat().st_size, root)
     if camera is None and kind == "camera":
