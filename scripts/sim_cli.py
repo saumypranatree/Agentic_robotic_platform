@@ -3,6 +3,7 @@
 
     python3 scripts/sim_cli.py inspect_upload '{"upload_id": "u1abc"}'
     python3 scripts/sim_cli.py list_robots
+    python3 scripts/sim_cli.py wait            # block until a restarting sim answers again (at most 100 s)
 
 This is how the orchestrator's agents reach the sim: plain HTTP from the host, standard library
 only, so it works without the MCP server (and from any agent runtime that can run a shell command).
@@ -10,6 +11,7 @@ Exit code 1 if the sim is unreachable or the reply carries an error message.
 """
 import json
 import sys
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -29,6 +31,16 @@ def call(action: str, args: dict | None = None, timeout: float = 600) -> dict:
         return {"error": f"Isaac Sim is not reachable at {BRIDGE}: {exc}"}
 
 
+def wait(limit_s: float = 100, every_s: float = 5) -> dict:
+    """Poll until the sim answers. The limit stays under a shell tool's usual two minutes: call it again if needed."""
+    end = time.monotonic() + limit_s
+    while True:
+        reply = call("list_robots", timeout=10)
+        if not reply.get("error") or time.monotonic() >= end:
+            return reply
+        time.sleep(every_s)
+
+
 def main(argv: list[str]) -> int:
     if not argv or argv[0] in ("-h", "--help"):
         print(__doc__)
@@ -41,7 +53,7 @@ def main(argv: list[str]) -> int:
     if not isinstance(args, dict):
         print(json.dumps({"error": "arguments must be a JSON object"}))
         return 2
-    result = call(argv[0], args)
+    result = wait() if argv[0] == "wait" else call(argv[0], args)
     # Paths come back as the container sees them; agents run on the host.
     print(json.dumps(result, indent=1).replace(CONTAINER_REPO, HOST_REPO))
     return 1 if isinstance(result.get("error"), str) else 0
