@@ -183,13 +183,13 @@ Add a `RobotSpec` to `lib/agentic_robotics/robot_registry.py` (joint names, limi
 
 ## Upload a robot and a camera (agent pipeline)
 
-In the dashboard, **Add robot** is a two-entry list (reBot arm, SO-101 arm). Under **Upload a robot**, pick the robot's URDF folder (URDF + meshes). Only after that does the camera step appear: a camera **USD file**, or a camera **URDF folder** (the RealSense in `urdf/` is one). Instead of the folder picker you can paste a path from the file manager (e.g. `/home/you/robots/piper`, a robot folder or its `.urdf`; for the camera a USD file or a URDF folder) and press **Add robot** (it stays idle until something is pasted). The sim reads your home folder through a read-only mount (`docker-compose.yml`: `${HOME}:/host_home:ro`), only inside it, never through symlinks or hidden folders such as `.ssh`, and copies only URDF/mesh/image/USD files under the same limits as an upload. Picking the camera only stages it: a **3. Where does the camera go?** box appears (on the end effector, or clamped on a link you choose, plus a tick-box that places it flush on the link's outer surface automatically, measured from the geometry, and an optional extra x y z offset in metres; see `skills/place-device-on-link/SKILL.md`), and the **Add the camera to the robot** button starts the agents:
+In the dashboard, **Add robot** is a two-entry list (reBot arm, SO-101 arm). Under **Upload a robot**, pick the robot's folder (URDF + meshes, or its USD when there is no URDF). Only after that does the camera step appear: a camera **USD file**, or a camera **URDF folder** (the RealSense in `urdf/` is one). Instead of the folder picker you can paste a path from the file manager (e.g. `/home/you/robots/piper`, a robot folder, its `.urdf` or its USD file; for the camera a USD file or a URDF folder) and press **Add robot** (it stays idle until something is pasted). The sim reads your home folder through a read-only mount (`docker-compose.yml`: `${HOME}:/host_home:ro`), only inside it, never through symlinks or hidden folders such as `.ssh`, and copies only URDF/mesh/image/USD files under the same limits as an upload. Picking the camera only stages it: a **3. Where does the camera go?** box appears (on the end effector, or clamped on a link you choose, plus a tick-box that places it flush on the link's outer surface automatically, measured from the geometry, and an optional extra x y z offset in metres; see `skills/place-device-on-link/SKILL.md`), and the **Add the camera to the robot** button starts the agents:
 
 ```
 dashboard --job--> jobs/<id>/ --> scripts/agent_watcher.py (host) --> claude -p --agent robot-orchestrator-agent
    robot-orchestrator-agent (ONE agent; it invokes each stage's skill with the Skill tool and runs the sim_cli actions)
      1 intake      inspect_upload               (find the end effector, never guess; no mount link needed without a camera)
-     2 build       skills attach-device-to-robot, add-robot-from-urdf, place-device-on-link -> build_robot (camera merged into the URDF, then URDF -> USD)
+     2 build       skills attach-device-to-robot, add-robot-from-urdf, place-device-on-link -> build_robot (camera merged into the URDF, then URDF -> USD; a robot given as USD is composed directly)
      3 onboard     skills robot-onboard, scene-build -> onboard_robot (robot placed on the table)
      4 physics     skill physics-check -> check_physics (colliders, gravity, gap to the table)
      5 controller  skill arm-control -> get_joint_state, test_move, home
@@ -203,6 +203,20 @@ What the pipeline checks, beyond "it loaded": the end effector is found from the
 **View camera:** once a robot carries a camera, the dashboard shows **View camera** (and **Back to normal view**). It uses Isaac Sim's own `isaacsim.core.utils.viewports.set_active_viewport_camera`, then reads the viewport's camera back to confirm. A camera USD with camera prims is viewed through its RGB camera (a list appears if there are several); a geometry-only camera (a URDF device) gets a camera prim created on it, looking outward along the mount link's tool axis, and the result says it is an "eye in hand" view rather than the lens direction. Works for any robot (`camera_info`, `view_camera`, `view_reset` actions). The three old log panels are one **Activity** list: sim steps, the agents' own lines and a folded raw result per action.
 
 Limits: one robot per session (use Restart simulation between runs); the agent run uses your Claude Code login and costs tokens (cap: `AGENT_JOB_BUDGET_USD`, default 8; `AGENT_JOB_TIMEOUT_MIN`, default 30); a camera URDF adds geometry only (no render camera prim), a camera USD keeps its cameras. Without Claude, `scripts/robot_lifecycle.py` runs the same stages as a plain script. Tests (no Isaac Sim, no Claude): `tests/test_upload.py`, `tests/test_build.py`, `tests/test_jobs_watcher.py`. See `skills/add-robot-from-urdf/SKILL.md` for what is supported.
+
+## Running the orchestrator without Claude
+
+The same job, skills and sim actions can be run by a local model instead of Claude:
+
+```
+scripts/start_local_model.sh                               # llama-server on http://127.0.0.1:8080
+AGENT_RUNTIME=local python3 scripts/agent_watcher.py       # the dashboard button now uses that model
+```
+
+`AGENT_RUNTIME` is `claude` (default) or `local`. For another OpenAI-compatible server (Ollama, vLLM) set
+`AGENT_BASE_URL` and `AGENT_MODEL`; the model must support tool calls. `scripts/local_agent.py` is the agent: the model
+chooses the steps, and code refuses a stage out of order, a stage whose skill was not loaded, build arguments that differ
+from the job, and a verdict the replies do not support. It cannot open pictures.
 
 ## Running the whole pipeline as a script
 
