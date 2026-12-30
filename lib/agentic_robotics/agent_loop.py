@@ -72,9 +72,9 @@ def _skill_text() -> str:
     return re.sub(r"\A---.*?---\s*", "", text, flags=re.S)
 
 
-def chat(messages: list, base_url: str, model: str, timeout: float = 300.0) -> dict:
+def chat(messages: list, base_url: str, model: str, timeout: float = 300.0, tools: list | None = None) -> dict:
     """One non-streaming chat completion with tools. Returns the assistant message."""
-    body = json.dumps({"model": model, "messages": messages, "tools": TOOLS, "temperature": 0, "stream": False}).encode()
+    body = json.dumps({"model": model, "messages": messages, "tools": tools or TOOLS, "temperature": 0, "stream": False}).encode()
     request = urllib.request.Request(base_url.rstrip("/") + "/chat/completions", data=body,
                                      headers={"Content-Type": "application/json"})
     try:

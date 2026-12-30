@@ -4,14 +4,16 @@
 The dashboard lives in the sim container and cannot start Claude; this watcher runs on the host.
 It claims the oldest queued job in jobs/, runs
 
-    claude -p --agent robot-orchestrator-agent ...
+    claude -p --agent robot-orchestrator-agent ...      (AGENT_RUNTIME=claude, the default)
+    python3 scripts/local_agent.py                      (AGENT_RUNTIME=local: any OpenAI-compatible model server)
 
 turns the agent's stream into readable lines in jobs/<id>/agent.log (the dashboard shows them), and
 then decides the job's final status ITSELF: the agent's own report is only trusted if the live sim
 confirms the robot is on the stage. Standard library only.
 
     python3 scripts/agent_watcher.py            # foreground; agent-robo-start runs it in the background
-Env: AGENT_CLAUDE_BIN (default: claude), AGENT_JOB_BUDGET_USD (default 8), AGENT_JOB_TIMEOUT_MIN (default 30).
+Env: AGENT_RUNTIME (claude | local; local also reads AGENT_BASE_URL and AGENT_MODEL, see local_agent.py),
+     AGENT_CLAUDE_BIN (default: claude), AGENT_JOB_BUDGET_USD (default 8), AGENT_JOB_TIMEOUT_MIN (default 30).
 """
 from __future__ import annotations
 
@@ -171,16 +173,26 @@ def build_command(claude_bin: str, budget: str) -> list[str]:
             "--max-budget-usd", budget, "--allowedTools", *ALLOWED_TOOLS]
 
 
+def agent_command(budget: str) -> tuple[list[str], str]:
+    """The agent process for a job and what to call it in the log. Both read the prompt on stdin and print stream-json."""
+    runtime = os.environ.get("AGENT_RUNTIME", "claude")
+    if runtime == "local":
+        return [sys.executable, str(ROOT / "scripts" / "local_agent.py")], "local model"
+    if runtime != "claude":
+        raise ValueError(f"AGENT_RUNTIME must be 'claude' or 'local', not {runtime!r}")
+    return build_command(os.environ.get("AGENT_CLAUDE_BIN", "claude"), budget), f"Claude, budget ${budget}"
+
+
 def run_job(job: dict, root: Path = jobs.JOBS_ROOT) -> None:
     job_id = job["id"]
-    claude_bin = os.environ.get("AGENT_CLAUDE_BIN", "claude")
     budget = os.environ.get("AGENT_JOB_BUDGET_USD", "8")
     timeout_s = float(os.environ.get("AGENT_JOB_TIMEOUT_MIN", "30")) * 60
-    jobs.log(job_id, f"Starting {ORCHESTRATOR} (budget ${budget}, limit {timeout_s / 60:g} min)", root)
+    command, label = agent_command(budget)
+    jobs.log(job_id, f"Starting {ORCHESTRATOR} ({label}, limit {timeout_s / 60:g} min)", root)
     # The prompt goes in on stdin: --allowedTools takes a list and would swallow a positional prompt.
     prompt = (f"Run the robot pipeline for job {job_id}. Read jobs/{job_id}/job.json first, then follow your "
               "instructions.")
-    proc = subprocess.Popen(build_command(claude_bin, budget), cwd=ROOT, stdin=subprocess.PIPE,
+    proc = subprocess.Popen(command, cwd=ROOT, stdin=subprocess.PIPE,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
     global _child
     _child = proc
