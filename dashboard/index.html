@@ -21,7 +21,10 @@
     #mount-options select { padding: 6px; background: #111; color: #e8eaed; border: 1px solid #555; border-radius: 4px; }
     #mount-options input[type=text] { width: 100%; box-sizing: border-box; background: #111; color: #e8eaed; border: 1px solid #555; border-radius: 4px; padding: 5px; }
     #mount-options select:disabled { opacity: 0.5; }
-    #activity { margin: 0; padding: 8px; background: #111; font-size: 12px; max-height: 50vh; overflow-y: auto; list-style: none; }
+    #controls:not([hidden]) { display: flex; flex-direction: column; gap: 6px; }
+    .heading { display: flex; align-items: center; justify-content: space-between; }
+    .heading button { width: auto; margin: 0; padding: 2px 10px; font-size: 12px; }
+    #activity { margin: 0; padding: 8px; background: #111; font-size: 12px; height: 70vh; min-height: 300px; flex-shrink: 0; resize: vertical; overflow-y: auto; list-style: none; }
     #activity li { padding: 2px 0; white-space: pre-wrap; word-break: break-word; }
     #activity .time { color: #777; margin-right: 6px; }
     #activity .start { color: #8ab4f8; }
@@ -71,8 +74,8 @@
     </div>
     <div id="robot-note"></div>
     <h3>Upload a robot</h3>
-    <label class="pick">1. Robot URDF folder (URDF + meshes)<input type="file" id="robot-folder" webkitdirectory></label>
-    <div class="pathrow"><input type="text" id="robot-path" placeholder="or paste the folder path, e.g. /home/you/robots/piper"><button id="robot-path-go" disabled>Read robot</button></div>
+    <label class="pick">1. Robot folder (URDF + meshes, or USD)<input type="file" id="robot-folder" webkitdirectory></label>
+    <div class="pathrow"><input type="text" id="robot-path" placeholder="or paste the folder or robot USD path, e.g. /home/you/robots/piper"><button id="robot-path-go" disabled>Read robot</button></div>
     <div id="camera-step" hidden>
       <label class="pick">2. Camera (optional): USD file<input type="file" id="camera-usd" accept=".usd,.usda,.usdc,.usdz"></label>
       <label class="pick">or camera URDF folder<input type="file" id="camera-urdf" webkitdirectory></label>
@@ -84,21 +87,25 @@
       <label class="check"><input type="radio" name="mount" value="link"> Clamp it on a link of the robot</label>
       <select id="mount-link" disabled></select>
       <label class="check"><input type="checkbox" id="auto-place" checked> Place it flush on the link's outer surface automatically</label>
+      <label class="check"><input type="checkbox" id="replace-gripper"> Replace the robot's gripper with the camera (removes the gripper links)</label>
+      <label class="mounttitle">Camera mass in kg, camera USD only (blank: estimated from its size)<input type="text" id="camera-mass" placeholder="e.g. 0.072"></label>
       <label class="mounttitle">Extra offset after that, metres (x y z)<input type="text" id="mount-xyz" value="0 0 0"></label>
     </div>
     <div id="sim-step" hidden><button id="add-to-sim">Add robot to the simulation</button></div>
-    <div id="upload-status">Pick the robot URDF folder to start.</div>
-    <h3>Control</h3>
-    <div id="control-buttons"></div>
-    <h3>Joint control</h3>
-    <div id="joint-panel">Add a robot first.</div>
+    <div id="upload-status">Pick the robot folder to start, or paste the path of a robot USD.</div>
     <h3>Scene</h3>
     <button id="add-cube">Add cube</button>
     <button id="scene-state">Show scene state</button>
     <h3>Session</h3>
     <button id="restart" style="background:#b3402f">Restart simulation</button>
     <button id="exit" style="background:#b3402f">Exit simulation</button>
-    <h3>Activity</h3>
+    <div id="controls" hidden>
+      <h3>Control</h3>
+      <div id="control-buttons"></div>
+      <h3>Joint control</h3>
+      <div id="joint-panel"></div>
+    </div>
+    <div class="heading"><h3>Activity</h3><button id="clear-activity" title="Empty this list; the job's log file is kept">Clear</button></div>
     <ul id="activity"><li class="info placeholder">Nothing yet. What the agents and the sim do shows up here, in order.</li></ul>
   </aside>
   <script type="module" src="/src/main.ts"></script>

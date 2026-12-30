@@ -10,6 +10,10 @@ const controlButtonsEl = document.getElementById('control-buttons')!;
 const activityEl = document.getElementById('activity')!;
 let lastStepId = 0;
 
+// Clears the view only. The pollers keep their position, so old lines do not come back.
+const emptyActivity = activityEl.innerHTML; // the "Nothing yet" line the page starts with
+document.getElementById('clear-activity')!.onclick = () => (activityEl.innerHTML = emptyActivity);
+
 const nowTime = (): string => new Date().toLocaleTimeString([], { hour12: false });
 
 // One log for everything: the sim's steps, the agents' own lines, and the raw result of each action.
@@ -131,7 +135,7 @@ async function testMove(robot: string): Promise<void> {
 // moves the arm to the pose shown by all the sliders.
 async function renderJointPanel(robot: string | undefined): Promise<void> {
   if (!robot) {
-    jointPanelEl.textContent = 'Add a robot first.';
+    jointPanelEl.replaceChildren();
     return;
   }
   const state = await call('get_joint_state', { robot });
@@ -204,7 +208,7 @@ async function refreshRobots(): Promise<void> {
     button(controlButtonsEl, `Test move ${robot}`, () => testMove(robot));
     await cameraControls(robot);
   }
-  if (!onboarded.length) controlButtonsEl.textContent = 'Add a robot first.';
+  document.getElementById('controls')!.hidden = !onboarded.length;
   await renderJointPanel(onboarded[0]);
 }
 
@@ -293,8 +297,8 @@ function connectStream(): void {
 refreshRobots();
 connectStream();
 
-// ---- Upload a robot URDF and a camera; the agents do the rest ------------------------------------
-// 1. the robot URDF folder is uploaded and inspected, 2. the camera (a USD file or a URDF folder) is
+// ---- Upload a robot (URDF or USD) and a camera; the agents do the rest ------------------------------------
+// 1. the robot folder is uploaded and inspected, 2. the camera (a USD file or a URDF folder) is
 // uploaded and the job is queued: a host watcher runs the orchestrator agent, which attaches the camera
 // at the end effector, builds the final USD, onboards the robot and validates it.
 const MAX_FILE_BYTES = 200 * 1024 * 1024; // keep in step with lib/agentic_robotics/upload.py
@@ -303,6 +307,7 @@ const robotFolderEl = document.getElementById('robot-folder') as HTMLInputElemen
 const cameraStepEl = document.getElementById('camera-step')!;
 const cameraUsdEl = document.getElementById('camera-usd') as HTMLInputElement;
 const cameraUrdfEl = document.getElementById('camera-urdf') as HTMLInputElement;
+const cameraPathEl = document.getElementById('camera-path') as HTMLInputElement;
 const uploadStatusEl = document.getElementById('upload-status')!;
 let uploadId: string | undefined;
 let stagedCamera: { path: string; kind: string } | undefined;
@@ -321,7 +326,7 @@ function syncRobotPathButton(): void {
 }
 
 function setUploadInputs(enabled: boolean): void {
-  for (const id of ['add-to-sim', 'mount-xyz', 'auto-place', 'robot-folder', 'camera-usd', 'camera-urdf', 'robot-path', 'robot-path-go', 'camera-path', 'camera-path-go']) {
+  for (const id of ['add-to-sim', 'mount-xyz', 'auto-place', 'replace-gripper', 'camera-mass', 'robot-folder', 'camera-usd', 'camera-urdf', 'robot-path', 'robot-path-go', 'camera-path', 'camera-path-go']) {
     (document.getElementById(id) as HTMLInputElement | HTMLButtonElement).disabled = !enabled;
   }
   if (enabled) syncRobotPathButton();
@@ -368,6 +373,7 @@ async function afterRobotUploaded(id: string): Promise<void> {
   ].join('\n');
   cameraUsdEl.value = '';
   cameraUrdfEl.value = '';
+  cameraPathEl.value = '';
   cameraStepEl.hidden = false;
 }
 
@@ -395,12 +401,19 @@ async function uploadRobot(): Promise<void> {
 // The camera is only staged here: nothing starts until the user says where it goes and presses the button.
 function stageCamera(cameraPath: string, kind: string): void {
   stagedCamera = { path: cameraPath, kind };
+  cameraPathEl.value = '';
   mountOptionsEl.hidden = false;
   uploadStatusEl.textContent = `Camera ready (${cameraPath.replace(/^camera\//, '')}). Choose where it goes, then press "Add robot to the simulation".`;
 }
 
 async function addToSim(): Promise<void> {
   if (!uploadId || jobRunning) return;
+  // A camera path still sitting in its box was typed but not loaded: load it, and let the user say where it
+  // goes before anything starts. (Without this the robot was added with no camera and no word about it.)
+  if (cameraPathEl.value.trim()) {
+    (document.getElementById('camera-path-go') as HTMLButtonElement).click();
+    return;
+  }
   const mode = mountModeEls.find((el) => el.checked)?.value ?? 'end_effector';
   setBusy(true);
   try {
@@ -411,6 +424,10 @@ async function addToSim(): Promise<void> {
             camera: stagedCamera.path,
             xyz: (document.getElementById('mount-xyz') as HTMLInputElement).value,
             auto_place: (document.getElementById('auto-place') as HTMLInputElement).checked,
+            replace_gripper: (document.getElementById('replace-gripper') as HTMLInputElement).checked,
+            ...(/\.usd[acz]?$/i.test(stagedCamera.path) && (document.getElementById('camera-mass') as HTMLInputElement).value.trim()
+              ? { camera_mass_kg: Number((document.getElementById('camera-mass') as HTMLInputElement).value) }
+              : {}),
             mount_mode: mode,
             ...(mode === 'link' ? { mount_link: mountLinkEl.value } : {}),
           }
@@ -545,7 +562,7 @@ pathButton(document.getElementById('robot-path') as HTMLInputElement, async (pat
   await afterRobotUploaded(got.upload_id);
 });
 
-pathButton(document.getElementById('camera-path') as HTMLInputElement, async (path) => {
+pathButton(cameraPathEl, async (path) => {
   if (!uploadId) return;
   uploadStatusEl.textContent = 'Reading the camera...';
   const got = await call('import_path', { path, kind: 'camera', upload_id: uploadId });
