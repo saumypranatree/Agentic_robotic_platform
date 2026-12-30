@@ -25,3 +25,6 @@ runs/*.log
 uploads/
 usd/robots/custom/
 jobs/
+
+# NVIDIA Isaac assets fetched by evaluation/fetch_isaac_assets.py
+assets/isaac/

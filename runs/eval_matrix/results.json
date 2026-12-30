@@ -924,79 +924,92 @@
   "run": "panda__orbbec",
   "robot": "panda",
   "camera": "orbbec",
-  "restart_s": 18.4,
+  "restart_s": 34.8,
   "upload": {
-   "upload_id": "u1a2bde3e5c6",
+   "upload_id": "u1a2c05374f3",
    "files": 68,
    "bytes": 34309998
   },
   "camera_import": {
-   "upload_id": "u1a2bde3e5c6",
+   "upload_id": "u1a2c05374f3",
    "files": 1,
    "bytes": 13763220,
    "camera": "camera/Orbbec_Gemini335L_Depth_09_26_2025.usd"
   },
   "job": {
-   "job_id": "j261228182239788a",
-   "robot_key": "panda_9",
+   "job_id": "j26122905434480ae",
+   "robot_key": "panda_2",
    "camera_kind": "usd"
   },
   "job_status": "findings",
-  "agent_log": "/home/saumy/agentic_robotics/jobs/j261228182239788a/agent.log",
+  "agent_log": "/home/saumy/agentic_robotics/jobs/j26122905434480ae/agent.log",
   "result": {
    "status": "findings",
-   "robot_key": "panda_9",
+   "robot_key": "panda_2",
    "stages": {
     "intake": {
-     "urdf": "robot/franka-emika-panda/franka-emika-panda.urdf",
+     "ok": true,
      "mount_link": "hand",
      "movable_joints": 9,
-     "camera": "camera/Orbbec_Gemini335L_Depth_09_26_2025.usd"
+     "camera": "camera/Orbbec_Gemini335L_Depth_09_26_2025.usd",
+     "warnings": [
+      "mimic joints present: driven as independent joints"
+     ]
     },
     "build": {
-     "usd_path": "/home/saumy/agentic_robotics/usd/robots/custom/panda_9/panda_9.usd",
+     "ok": true,
+     "usd_path": "/home/saumy/agentic_robotics/usd/robots/custom/panda_2/panda_2.usd",
      "usd_joint_count": 9,
      "camera_attached": true,
      "placement": {
+      "mode": "auto",
       "face": "+z",
       "mount_xyz": "0 -0.00169 0.08106"
      },
+     "camera_mass": {
+      "kg": 0.687,
+      "source": "estimated from the box volume"
+     },
+     "camera_collider": "box",
+     "removed_gripper": false,
      "warnings": [
-      "mimic joints are driven as independent joints",
-      "finger_joint1 importer mimic constraint removed",
-      "camera geometry was 0.99 m from its own origin and was re-centred on the mount frame"
-     ],
-     "issues": [
-      "inferred from bounding boxes: camera overlaps the closed gripper fingers and sits in the grasp space"
+      "mimic joints present: driven as independent joints",
+      "finger_joint1 importer mimic constraint removed; independent joints with URDF limits and a drive",
+      "camera geometry was 0.99 m from its own origin: re-centred on the mount frame"
      ]
     },
     "onboard": {
+     "ok": true,
      "num_dof": 9,
      "dof_match_expected": true,
      "drives_configured": true,
-     "table_and_robot_in_scene": true
+     "prim_path": "/World/Panda2",
+     "table": "/World/Table"
     },
     "physics": {
      "ok": true,
      "issues": [],
      "gravity": 9.81,
      "rigid_bodies": 12,
-     "colliders": 23,
-     "gap_to_support_m": 0.0
+     "colliders": 24,
+     "gap_to_support_m": 0.0,
+     "max_attachment_gap_m": 0.001,
+     "camera_attachment_gap_m": 0.0
     },
     "controller": {
-     "test_move_ok": true,
-     "max_error_rad": 0.0019,
-     "blocked": []
+     "ok": true,
+     "test_move_max_error_rad": 0.0019,
+     "blocked": [],
+     "home_needed": false
     },
     "validate": {
      "ok": true,
      "causes": [],
      "issues": [],
-     "max_tracking_error": 0.0025
+     "max_tracking_error_rad": 0.0025
     }
    },
-   "summary": "Built panda_9 with the Gemini 335L camera on the hand; all six stages passed with no tool-reported issues. From the bounding boxes, the auto-placed camera overlaps the closed gripper fingers and sits in the grasp space, so it likely needs a side offset. Lens orientation and camera rendering were not verified.",
+   "summary": "Built panda_2, the Franka Panda with a Gemini 335L camera on the hand (9 joints), and all stages passed with no issues from the checks. From the reported bounding boxes, the camera appears to overlap the kept gripper fingers, which needs a visual check; the camera mass is estimated and its viewing direction is unverified.",
    "actions_seen": [
     "build_robot",
     "check_physics",
@@ -1008,15 +1021,15 @@
     "test_move"
    ]
   },
-  "agent_run": "agent run finished: success, 27 turns, $0.29",
+  "agent_run": "agent run finished: success, 27 turns, $0.28",
   "on_stage": [
-   "panda_9"
+   "panda_2"
   ],
-  "robot_key": "panda_9",
+  "robot_key": "panda_2",
   "camera_check": {
-   "camera": "/World/Panda9/root_joint/cam_camera_mount/camera_asset/model/camera_rgb/Camera_rgb",
+   "camera": "/World/Panda2/root_joint/cam_camera_mount/camera_asset/model/camera_rgb/Camera_rgb",
    "created": false,
-   "mount_link": "/World/Panda9/root_joint/hand",
+   "mount_link": "/World/Panda2/root_joint/hand",
    "pose": {
     "position_m": [
      0.4852,
@@ -1049,11 +1062,11 @@
      640,
      4
     ],
-    "std": 72.97,
+    "std": 73.17,
     "nonblank": true
    }
   },
-  "seconds": 116.1
+  "seconds": 123.2
  },
  "iiwa14__none": {
   "run": "iiwa14__none",
