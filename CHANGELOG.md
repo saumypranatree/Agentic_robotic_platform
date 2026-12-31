@@ -6,7 +6,7 @@ One entry per commit, newest first. `git show <hash>` shows the full change.
 
 | Change | What changed |
 |---|---|
-| Docs | `DEPLOY.md`: setup on another computer without Claude. This changelog. README: running with a local model |
+| Docs | README: setup on another computer without Claude. This changelog |
 | Evaluation | Scripts to download NVIDIA robot and camera assets and check camera mounts across many arms |
 | Local agent | `scripts/local_agent.py` runs the whole job with a local model (llama.cpp, Ollama, vLLM). `AGENT_RUNTIME=local` switches the dashboard's watcher to it. Code refuses skipped stages, changed build settings and unsupported "ok" results |
 | Pipeline skill | `skills/robot-pipeline` holds the stage order and pass conditions, so the orchestrator agent is short and any agent can follow it |

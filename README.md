@@ -1,62 +1,204 @@
 # agentic_robotics
 
-Isaac Sim-based platform where onboarding a new robot
-arm, building its scene, and controlling it are each a small, reusable
-Claude Code skill/agent instead of bespoke one-off code. Runs locally today
-against a local Isaac Sim 5.0 install;
+Add any robot arm to NVIDIA Isaac Sim 5.0 from its URDF or USD, optionally with a camera in place of its gripper,
+and have it built, onboarded, physics-checked, moved and validated from a browser dashboard. One orchestrator agent runs
+the job by following the skills in `skills/`; the work itself is done by Python code. The agent can be Claude Code or a
+local model, so Claude is not required.
 
-## What's here right now
+- [Architecture](#architecture)
+- [Set up on a new computer](#set-up-on-a-new-computer) (local model or Claude)
+- [How a job runs](#upload-a-robot-and-a-camera-agent-pipeline)
+- [Changelog](CHANGELOG.md)
 
-Three agents, each backed by a skill and a shared Python library, all
-proven against a real local Isaac Sim 5.0 install on real robots:
+## What's here
 
-- **robot-onboarding-agent** (`skills/robot-onboard/`) -- loads or imports
-  a robot arm into Isaac Sim as USD and configures its joint drives.
-- **environment-agent** (`skills/scene-build/`) -- builds the scene a
-  robot gets placed into (ground plane, light, table, or a reference to an
-  existing scene USD).
-- **controller-agent** (`skills/arm-control/`) -- a reusable,
-  config-driven `ArmController` that moves any registered robot arm
-  through smooth, limit-respecting joint-space trajectories.
+| Skill | What it does |
+|---|---|
+| `robot-pipeline` | Stage order, pass conditions and report format for one job |
+| `add-robot-from-urdf`, `place-device-on-link`, `attach-device-to-robot` | Build the robot (URDF or USD) and mount the camera flush on the flange |
+| `robot-onboard`, `scene-build` | Load the robot onto the table and configure its drives |
+| `physics-check`, `robot-stability` | Colliders, mass, gravity, resting height; holding and tracking tests |
+| `arm-control` | Joint-space motion |
 
-Two robots are registered today: **SO-101** (TheRobotStudio / Hugging
-Face LeRobot) and the **Seeed reBot Arm B601 (RS)**. Adding a third means
-adding one `RobotSpec` to `lib/agentic_robotics/robot_registry.py` -- no
-other code changes.
+`.claude/agents/` holds `robot-orchestrator-agent` (runs a whole job) and single-purpose agents for manual use.
+Built-in robots: SO-101 (TheRobotStudio / Hugging Face LeRobot) and the Seeed reBot Arm B601 (RS), with and without a
+camera. Added robots are saved under `usd/robots/custom/` (not in git).
+
+Known limits: one robot per sim session and one job at a time; the local model cannot look at pictures; on some arms
+(seen on a Franka and an SO-101 with a camera) a joint does not hold still in the stability check.
+
+## Architecture
+
+One orchestrator agent runs each job. It can be Claude Code or a local model; both read the same skills and send the same
+actions to Isaac Sim in Docker.
+
+```mermaid
+flowchart TD
+    D[Browser dashboard] -->|job| W[agent_watcher.py]
+    W -->|AGENT_RUNTIME=claude| C[Orchestrator agent<br/>Claude Code]
+    W -->|AGENT_RUNTIME=local| L[Orchestrator agent<br/>local_agent.py + llama.cpp]
+    C --> P[robot-pipeline skill<br/>stage order and pass rules]
+    L --> P
+    P --> S[Stage skills<br/>build, onboard, physics, control, stability]
+    S -->|sim_cli.py, HTTP 8765| B
+    subgraph Docker container
+        B[HTTP bridge and actions] --> K[lib/agentic_robotics<br/>build, place camera, move, check]
+        K --> I[Isaac Sim 5.0]
+    end
+```
 
 ## Layout
 
 ```
-.claude/agents/   Named Claude Code subagents (one per capability above)
-skills/           SKILL.md + scripts for each capability (the catalog's
-                  own "agent + skills" design -- see old_things/)
-lib/              Shared Python library: robot_registry, onboarding,
-                  controller, scene, isaac_app, report
-scripts/          Thin Isaac Sim entrypoints that use the library
-models/           Source URDF + meshes per robot (inputs)
-usd/              Generated/cached USD per robot and environment (outputs)
-runs/             JSON reports + logs from every run, for proof/debugging
-docs/             ARCHITECTURE.md -- scope, roadmap, what's deferred
-old_things/       Pre-existing planning spreadsheet this design is based on
+skills/           SKILL.md + scripts for each capability
+.claude/agents/   Agent definitions for Claude Code (.claude/skills links to skills/)
+lib/              Python library: robot build and import, camera placement, physics and stability checks, jobs
+scripts/          Sim entry point, host watcher, local agent, sim_cli, single-step scripts
+dashboard/        Browser dashboard (TypeScript), built into the Docker image
+evaluation/       Scripts that run many robots and cameras and record the results
+tests/            Tests; some run inside the sim container
+models/           URDF + meshes of the built-in robots
+usd/              Robot and environment USDs; added robots go to usd/robots/custom/
+runs/             JSON reports and pictures from runs
+docs/             ARCHITECTURE.md: scope, roadmap, what is deferred
 ```
 
-## Running it
+## Set up on a new computer
+
+The dashboard, Isaac Sim and the robot code run in Docker. The agent that drives a job runs on the host, against a
+model served by llama.cpp on the same machine (steps 1 to 6; Claude Code is not needed), or with Claude Code
+(steps 1 and 2, then [Use Claude Code instead](#use-claude-code-instead)).
+
+### What the computer needs
+
+| | |
+|---|---|
+| OS | Linux (tested: Ubuntu 24.04). Windows and macOS will not work: the setup uses Linux host networking |
+| GPU | NVIDIA RTX. Tested on an RTX 5060 Laptop with 8 GB, driver 580.196.07, which is tight. NVIDIA's [stated requirements](https://docs.isaacsim.omniverse.nvidia.com/5.1.0/installation/requirements.html) are likely higher; check them |
+| RAM | Tested with 23 GB |
+| Disk | About 60 GB free: Isaac Sim image 23 GB, model 5.7 GB, llama.cpp 1.1 GB, plus caches and robots |
+| Software | NVIDIA driver, Docker with Compose v2, NVIDIA Container Toolkit, git, Python 3.12 (standard library only) |
+
+Internet is needed for the first setup. After that, jobs run locally (robot and camera files you add must be complete:
+a USD that points to online assets still fetches them).
+
+### 1. Check the GPU works inside Docker
+
+```bash
+nvidia-smi
+docker run --rm --gpus all ubuntu nvidia-smi
+```
+
+Both must list your GPU. If the second fails, install the
+[NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html).
+
+### 2. Get the code and build
+
+```bash
+git clone https://github.com/saumypranatree/Agentic_robotic_platform.git
+cd Agentic_robotic_platform
+git checkout feature/version1.0
+mkdir -p jobs
+docker compose build        # downloads Isaac Sim (large)
+```
+
+If the image download is refused, log in to NVIDIA's registry (`docker login nvcr.io`, needs a free NGC API key).
+
+### 3. Install llama.cpp (the model server)
+
+```bash
+D=$HOME/.local/opt/llama.cpp-b13815
+B=https://github.com/ggml-org/llama.cpp/releases/download/b13815
+mkdir -p $D /tmp/llama && cd /tmp/llama
+curl -fLO $B/llama-b13815-bin-ubuntu-cuda-12.8-x64.tar.gz
+curl -fLO $B/cudart-llama-b13815-bin-ubuntu-cuda-12.8-x64.tar.gz
+sha256sum -c <<'EOF'
+d39b18d61535d2dd11d6012a1dd3222b339f72bc6cf1bfc9bfda489f863554d0  llama-b13815-bin-ubuntu-cuda-12.8-x64.tar.gz
+38d4cafe98e9939aaef831f360598672c0e9e1621d88c2186c67905c2548cdf6  cudart-llama-b13815-bin-ubuntu-cuda-12.8-x64.tar.gz
+EOF
+for f in *.tar.gz; do tar xzf $f -C $D --strip-components=1; done
+mkdir -p $HOME/.local/bin
+printf '#!/bin/sh\nexport LD_LIBRARY_PATH="%s"\nexec "%s/llama-server" "$@"\n' $D $D > $HOME/.local/bin/llama-server
+chmod +x $HOME/.local/bin/llama-server
+export PATH=$HOME/.local/bin:$PATH
+llama-server --list-devices      # must list your GPU
+```
+
+Stop if a checksum says FAILED.
+
+### 4. Download the model (5.7 GB, Apache 2.0)
+
+```bash
+M=$HOME/.local/share/llama-models && mkdir -p $M && cd $M
+curl -fL -C - -O https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/main/Qwen3.5-9B-Q4_K_M.gguf
+echo "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8  Qwen3.5-9B-Q4_K_M.gguf" | sha256sum -c
+```
+
+### 5. Start it (every time)
+
+Run from the repo folder, in this order. **The simulator must start before the model**, or the model takes GPU memory
+the simulator needs and the simulator can crash.
+
+```bash
+docker compose up -d
+python3 scripts/sim_cli.py wait          # repeat until it prints a robot list (first start takes several minutes)
+nohup scripts/start_local_model.sh > jobs/model.log 2>&1 &
+AGENT_RUNTIME=local nohup python3 scripts/agent_watcher.py > jobs/watcher.log 2>&1 &
+```
+
+Open http://localhost:8765 on the same computer.
+
+`AGENT_RUNTIME=local` matters: without it the watcher tries to start Claude and every job fails.
+
+### 6. Check it works
+
+In the dashboard, upload a robot (URDF folder or USD) and a camera USD, then press "Add robot to the simulation".
+The activity panel should show `Starting robot-orchestrator-agent (local model, ...)` and six stages. A job took 8 to 12
+minutes on the tested laptop. Look at the camera picture yourself: the local model cannot see images.
+
+### Use Claude Code instead
+
+Do steps 1 and 2, then install Claude Code ([instructions](https://code.claude.com/docs/en/setup)) and sign in once from
+the repo folder. No llama.cpp or model is needed. Each job uses your Claude account, up to $8 by default
+(`AGENT_JOB_BUDGET_USD`).
+
+```bash
+curl -fsSL https://claude.ai/install.sh | bash
+claude                                   # sign in, then /exit
+docker compose up -d
+python3 scripts/sim_cli.py wait
+nohup python3 scripts/agent_watcher.py > jobs/watcher.log 2>&1 &
+```
+
+Run only one watcher at a time.
+
+### Stop
+
+```bash
+pkill -f scripts/agent_watcher.py
+pkill -f "llama-server -m"
+docker compose down
+```
+
+
+## Running single steps with a local Isaac Sim install (no Docker)
 
 Everything runs through Isaac Sim's own bundled Python interpreter, from
 the Isaac Sim install directory:
 
 ```bash
-cd /home/saumy/isaacsim
+cd <isaac-sim-folder>   # REPO below is the folder you cloned this repository into
+REPO=$HOME/Agentic_robotic_platform
 
 # Onboard a robot (loads/imports it, configures joint drives)
-./python.sh /home/saumy/agentic_robotics/scripts/onboard_robot.py --robot so101 --headless
-./python.sh /home/saumy/agentic_robotics/scripts/onboard_robot.py --robot rebot_rs --headless
+./python.sh $REPO/scripts/onboard_robot.py --robot so101 --headless
+./python.sh $REPO/scripts/onboard_robot.py --robot rebot_rs --headless
 
 # Build just the environment
-./python.sh /home/saumy/agentic_robotics/scripts/build_environment.py --headless
+./python.sh $REPO/scripts/build_environment.py --headless
 
 # Onboard + build environment + run a controller demo, end to end
-./python.sh /home/saumy/agentic_robotics/scripts/run_controller_demo.py --robot so101 --headless
+./python.sh $REPO/scripts/run_controller_demo.py --robot so101 --headless
 ```
 
 Each run writes a JSON report to `runs/<name>.json`. Isaac Sim's
@@ -83,7 +225,7 @@ asking an agent -- run the Docker setup.
 ### Start it
 
 ```bash
-git clone <this repo> && cd agentic_robotics
+git clone https://github.com/saumypranatree/Agentic_robotic_platform.git && cd Agentic_robotic_platform
 docker compose up --build
 ```
 
@@ -155,9 +297,6 @@ build at this pose, not a controller bug; see the notes on `REBOT_RS` in
 `lib/agentic_robotics/robot_registry.py`. SO-101 and reBot's other four
 joints track cleanly (sub-0.07 rad error during motion, sub-0.01 rad at
 rest).
-tach-to-robot/` and
-the "Interactive session" section above.
-
 ## Benchmarking
 
 **Robot performance** (headless Isaac Sim; stop the Docker session first with `docker compose down`):
